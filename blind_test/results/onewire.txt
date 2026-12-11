@@ -1,0 +1,6 @@
+PASS: reset with a device present returned True (want True)
+PASS: target received command bytes ['0x33'] (want ['0x33'])
+PASS: Read ROM returned 28a25c0f00f0813e (want 28a25c0f00f0813e)
+PASS: reset with no device returned False (want False)
+PASS: timing: all slots within spec
+RESULT onewire: PASS (5/5 checks) at cycle 425384

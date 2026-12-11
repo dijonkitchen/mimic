@@ -1,0 +1,31 @@
+; CAN line driver and bit stuffer (SM1), fed by can_framer through its TX FIFO.
+; 120 cycles per bit (500 kbit/s at 60 MHz), push-pull on uo0, 1 = recessive.
+; ISR holds the history of transmitted bits (left shift in at bit 0); after each
+; stuffable bit, if the last five transmitted bits are equal a complement bit follows.
+.program can_line
+.define TX uo0
+.out_pins TX 1
+.set_pins TX 1
+.initial TX=1
+.shift_out right autopull 32
+.shift_in left
+.fifo tx
+    mov isr, ~null          ; history: idle bus is recessive
+bit:
+    out x, 32               ; next bit word (stalls between frames, line recessive)
+    mov pins, x             ; bit starts
+    in x, 1                 ; history
+    shr x, 1
+    jmp !x, check           ; 0/1: stuffable bit
+    jmp bit [114]           ; tail bit: 6 + 114 = 120
+check:
+    mov x, isr
+    add x, 1
+    and x, 0x1e             ; 0 iff the last five bits are equal
+    jmp !x, stuff
+    jmp bit [110]           ; 10 + 110 = 120
+stuff:
+    mov x, ~isr [111]       ; 9 + 111 = 120
+    mov pins, x             ; stuff bit
+    in x, 1
+    jmp bit [116]           ; 4 + 116 = 120

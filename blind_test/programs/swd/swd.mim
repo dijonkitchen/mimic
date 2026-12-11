@@ -1,0 +1,96 @@
+; SWD (Arm Serial Wire Debug) controller: line reset and DP reads.
+; SWCLK = GPIO 0 (uio0, push-pull output, side-set).
+; SWDIO = GPIO 1 (uio1, push-pull; released with SET PINDIRS for turnaround and the
+;         target's reply; the board's pull-up holds it high while nobody drives).
+; SWCLK period: 16 chip cycles (8 low, 8 high) at CLKDIV 1, inside each transfer.
+;
+; Host protocol (TX FIFO, one word per command):
+;   1              -> line reset: 60 cycles SWDIO high, then 4 idle cycles SWDIO low.
+;                     Pushes one (meaningless) word when done.
+;   0, 4, 8, 0xC   -> DP read of that register. The chip builds the request byte
+;                     (Start, APnDP=0, RnW=1, A[2:3], parity, Stop, Park) itself.
+;                     Pushes: ack (3 bits, LSB first; OK = 1)
+;                     then, only if ack == OK: the 32 data bits (LSB first)
+;                     then always: a status word whose bit 0 is the XOR of the 32 data bits
+;                     and the parity bit (0 = parity OK; 0 as well on the non-OK path).
+; Idle state between commands: SWCLK high, SWDIO driven low.
+
+.program swd
+.define SWCLK 0
+.define SWDIO 1
+.side_set 1 opt             ; SWCLK; optional, so forced instructions (loader) leave it alone
+.side_pins SWCLK
+.out_pins SWDIO 1
+.set_pins SWDIO 1
+.in_pins SWDIO
+.clkdiv 1
+.shift_out right            ; request goes out LSB first
+.shift_in right autopush 32 ; data comes in LSB first; full word pushes itself
+.crc 1 reflect in init 0    ; CRC unit as a parity accumulator over IN bits
+.pindirs SWCLK SWDIO
+.initial SWCLK=1 SWDIO=1
+
+.wrap_target
+top:
+    pull block          side 1          ; wait for a command (clock idles high)
+    mov x, osr          side 1
+    jmp !x0, read       side 1          ; even word = register address -> DP read
+; ---- line reset: 60 clocks with SWDIO high ----
+    set pins, 1         side 1
+    set pindirs, 1      side 1
+    set y, 59           side 1
+lr_lo:
+    nop                 side 0 [7]      ; SWCLK low  (8 cycles)
+    jmp y--, lr_lo      side 1 [7]      ; SWCLK high (8 cycles)
+    set pins, 0         side 0          ; SWDIO low for the idle cycles
+; ---- common tail: drive SWDIO low for 4 idle clocks, then report ----
+idle_drive:
+    set pindirs, 1      side 0          ; take SWDIO back (level already 0)
+    set y, 3            side 0 [5]
+    jmp idle_hi         side 0          ; low phase = 8 cycles
+idle_lo:
+    nop                 side 0 [7]
+idle_hi:
+    jmp y--, idle_lo    side 1 [7]
+    mov isr, crc        side 1          ; status word (bit 0 = parity error)
+    push block          side 1
+.wrap
+
+; ---- DP read: X = register address (0, 4, 8, 0xC) ----
+; request = 0x85 | A2<<3 | A3<<4 | (1 ^ A2 ^ A3)<<5
+read:
+    mov y, x            side 1
+    shr y, 1            side 1          ; y bit 2 = A3
+    xor y, x            side 1          ; y bit 2 = A2 ^ A3
+    and y, 4            side 1
+    shl y, 3            side 1          ; y bit 5 = A2 ^ A3
+    shl x, 1            side 1          ; A2 -> bit 3, A3 -> bit 4
+    or x, y             side 1
+    xor x, 0xA5         side 1          ; Start, RnW, Park set; parity inverted (APnDP^RnW = 1)
+    mov osr, x          side 1
+    set y, 7            side 1
+req:
+    out pins, 1         side 0 [7]      ; data changes with the falling edge
+    jmp y--, req        side 1 [7]      ; target samples on the rising edge
+    set pindirs, 0      side 0 [7]      ; turnaround: release SWDIO
+    set y, 2            side 1 [7]      ; turnaround rising edge
+ack:
+    nop                 side 0 [7]
+    in pins, 1          side 1 [6]      ; sample just before the rising edge
+    jmp y--, ack        side 1
+; low phase of the first data bit (or of the turnaround on a non-OK ack): 8 cycles
+    mov x, ::isr        side 0          ; ack bits reversed: OK (1,0,0) -> 4
+    in null, 29         side 0          ; ack to bits 2:0; count 32 -> autopush ack
+    set crc, 0          side 0          ; parity accumulator
+    set y, 4            side 0
+    jmp x!=y, fail      side 0
+    set y, 31           side 0 [2]
+data:
+    in pins, 1          side 1 [7]      ; sample, rising edge; 32nd bit autopushes
+    jmp y--, data       side 0 [7]
+    in pins, 1          side 1 [7]      ; parity bit (into ISR count 1 and the CRC)
+    nop                 side 0 [4]      ; turnaround low phase (5 + 3 cycles)
+fail:
+    nop                 side 0 [2]
+    set pins, 0         side 1 [6]      ; turnaround rising edge; SWDIO level 0 (still released)
+    jmp idle_drive      side 1

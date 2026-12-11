@@ -21,7 +21,8 @@ packages = ["sw/mimic"]
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["tt", "runs", "test/sim_build"]
+# blind_test/ keeps the blind writers' code exactly as they wrote it, as evidence, so it is not linted.
+extend-exclude = ["tt", "runs", "test/sim_build", "blind_test"]
 
 [tool.mypy]
 files = ["sw/mimic", "sw/tests"]

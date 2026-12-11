@@ -24,7 +24,9 @@ read:   CS_N low, [0 INC 000000] [ADDR] [dummy] then 4 bytes per word on MISO, C
 Each 32-bit word is written to `ADDR` as its last bit arrives; with `INC` the address then
 increments. A read fetches the word at the start of each 4-byte slot and pops a FIFO only when
 the slot's last bit has been clocked out, so an aborted read loses nothing. A frame can carry any
-number of words; a partial word at `CS_N` high is dropped.
+number of words; a partial word at `CS_N` high is dropped. To send several words to one FIFO in
+a frame, clear `INC` (`write(addr, *words, inc=False)` in the drivers); with `INC` set they land in
+the following registers instead.
 
 ## Register map
 
@@ -86,6 +88,11 @@ path to check every instruction against its specification.
 6. Write `PINCTRL`, `PADCTRL`, and the final `SHIFTCTRL`; restart the SM and its clock divider.
 7. Force `jmp origin`. Optionally enable the SM.
 
+The forced instructions carry no side-set value, so with mandatory side-set (no `opt`) they drive
+the side-set pins to 0 while the program loads: a clock or chip select on a side-set pin glitches
+low for a few thousand cycles. Use `.side_set N opt`, or keep that pin off side-set, where a
+glitch at load matters.
+
 `start(mask)` enables several SMs in one `CTRL` write with their dividers restarted, so they run
 in phase.
 
@@ -124,6 +131,9 @@ silicon, which does not exist yet.
 ## Throughput
 
 At SCK = 10 MHz a burst moves 32 bits per 3.2 µs plus a 2-3 byte header, about 9 Mb/s of payload.
+That is the raw rate. Feeding a FIFO one word at a time costs more: the test bench's `put` reads
+the FIFO level before each write, and with SCK every 8 cycles at 60 MHz a one-word `put` took
+856 cycles, about 2.2 Mb/s. Send several words per frame to get close to the burst rate.
 That is plenty for UART, SPI, I2C, PS/2, infrared or low-speed USB. Ethernet at 10 Mb/s runs at
 line rate on the chip, but a frame longer than the FIFOs needs the host to keep pace with it; the
 tests send and receive short frames at line rate and longer ones at lower rates.

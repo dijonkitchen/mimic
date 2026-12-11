@@ -1,0 +1,7 @@
+PASS: line reset seen (50+ clocks with SWDIO high)
+PASS: read DP 0x0 returned (1, 731911287, True), want (1, 0x2ba01477, True)
+PASS: read DP 0x4 returned (1, 4026531904, True), want (1, 0xf0000040, True)
+PASS: WAIT reply: read_dp returned (2, 0, False), want ack 2
+PASS: bad data parity: read_dp returned (1, 731911287, False), want parity_ok False
+PASS: request framing and parity: 4 requests
+RESULT swd: PASS (6/6 checks) at cycle 38000

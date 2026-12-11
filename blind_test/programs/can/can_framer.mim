@@ -1,0 +1,69 @@
+; CAN 2.0A framer (SM0). Host writes per frame:
+;   word 0: ident<<21 | len<<17   (identifier in [31:21], byte count in [20:17])
+;   words 1..: data bytes packed MSB first, byte 0 in [31:24] (only if len > 0)
+; For every frame bit it pushes one word into SM1's TX FIFO (.route):
+;   0 / 1  = a bit subject to stuffing (SOF .. CRC)
+;   3      = a recessive tail bit, not stuffed (CRC delim, ACK, ACK delim, EOF, IFS)
+; The CRC unit computes CRC-15 (0x4599, MSB first, left-aligned) from every OUT/IN bit.
+.program can_framer
+.shift_out left autopull 32
+.shift_in left
+.crc 0x8B320000 out in init 0
+.route
+.fifo tx
+.status tx 2                ; STATUS = all ones while the TX FIFO holds fewer than 2 words
+.wrap_target
+frame:
+    pull block              ; header word
+    mov x, osr              ; wait until the frame's data words are in the FIFO,
+    shr x, 17               ; so a slow host can never starve the line mid-frame
+    and x, 15               ; x = len
+    jmp !x, ready
+wait1:
+    jmp txe, wait1          ; len 1-8: at least one data word
+    set y, 5
+    jmp x<y, ready
+wait2:
+    mov y, status           ; len 5-8: two data words
+    jmp y--, wait2
+ready:
+    set crc, 0
+    in null, 1              ; SOF (dominant)
+    push
+    set y, 10               ; 11 identifier bits
+id:
+    out isr, 1
+    push
+    jmp y--, id
+    set y, 2                ; RTR, IDE, r0: dominant
+zero3:
+    in null, 1
+    push
+    jmp y--, zero3
+    mov x, osr              ; len now sits in OSR[31:28]
+    shr x, 25               ; x = 8 * len
+    set y, 3                ; 4 DLC bits
+dlc:
+    out isr, 1
+    push
+    jmp y--, dlc
+    jmp !x, crcseq          ; no data bytes
+    pull block              ; first data word (drops the header's unused bits)
+    sub x, 1
+data:
+    out isr, 1              ; later data words come by autopull
+    push
+    jmp x--, data
+crcseq:
+    mov osr, crc            ; CRC-15 in [31:17]
+    set y, 14
+crcbit:
+    out isr, 1
+    push
+    jmp y--, crcbit
+    set y, 12               ; 13 recessive tail bits
+tail:
+    set isr, 3
+    push
+    jmp y--, tail
+.wrap

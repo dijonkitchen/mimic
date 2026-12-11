@@ -1,0 +1,4 @@
+PASS: all 16 sample pairs found in order with left on WS low
+PASS: BCLK period during playback: 32-32 cycles over 513 periods (want 32 throughout)
+PASS: BCLK high time 16-16 cycles (want 16)
+RESULT i2s: PASS (3/3 checks) at cycle 29632

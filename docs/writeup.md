@@ -71,6 +71,30 @@ instruction set, not the examples ([verification](verification.md)):
 One set of `async` test scenarios runs on all three targets: the model (pytest), the RTL and
 the netlist (cocotb).
 
+### Blind test: protocols nobody designed for
+
+Flexibility is easy to claim for protocols the designer already had in mind, so we tested it on
+five the chip was never written for. Five fresh agents each got only the ISA, host and
+architecture documents, a note on the test bench, and one protocol task: no example programs,
+no source code. Each wrote a program and a host driver. Graders written separately from each
+protocol's specification (a 1-Wire device, a CAN bit-level decoder with destuffing and CRC-15, an
+I2S receiver, an SWD target with WAIT and bad-parity modes, a Wiegand reader) judged them on the
+golden model ([blind_test](../blind_test/README.md), `make blind`).
+
+| Protocol | Checks | Memory words | SMs |
+|---|---|---|---|
+| 1-Wire controller, standard speed | 5/5 | 18 | 1 |
+| CAN 2.0A transmitter, 500 kbit/s, bit stuffing and CRC-15 on chip | 6/6 | 58 | 2 |
+| I2S transmitter, 16-bit stereo | 3/3 | 14 | 1 |
+| SWD controller, DP reads, WAIT and parity errors | 6/6 | 46 | 1 |
+| Wiegand receiver, 1-32 bits, end-of-frame timeout | 2/2 | 18 | 1 |
+
+All five passed, and none of the writers' programs was changed after grading. Four bugs turned up
+on the grading side, all in the graders, and are listed in the blind test's README. The writers'
+questions showed where the documents were thin (side-set during loading, reset pin levels,
+assembler defaults and more); those gaps are now filled in [isa.md](isa.md) and
+[host.md](host.md). The blind programs ran on the model only, not yet on the RTL or the netlist.
+
 ## The silicon
 
 Mimic fills 8x4 Tiny Tapeout tiles on IHP SG13CMOS5L: 411,000 µm² of cells after synthesis,

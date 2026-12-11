@@ -38,7 +38,11 @@ and within one SM side-set wins over `OUT`, `MOV` or `SET`.
 
 In open-drain mode a `uio` pin's output value controls its enable: writing 0 drives the pad low,
 writing 1 releases it, and reading the pin returns the level on the wire.
-I2C, 1-Wire, PS/2 and similar buses need nothing else.
+I2C, 1-Wire, PS/2 and similar buses need nothing else. An open-drain pin ignores its direction
+bit, so it needs no `PINDIRS` write (or `.pindirs`).
+
+After reset every output is 0 and every `uio` pin is an input, so the `uo` pads sit low until a
+program drives them.
 
 ## Instruction word
 
@@ -51,10 +55,13 @@ I2C, 1-Wire, PS/2 and similar buses need nothing else.
 
 The 8-bit side-set/delay field is split per SM by `SIDE_COUNT` (0-8, including the enable bit
 when `SIDE_EN`): the top `SIDE_COUNT` bits are side-set, the rest are delay (0-255 with no
-side-set, 0-31 with three side-set bits).
+side-set, 0-31 with three side-set bits; in general 0 to 2^(8 - `SIDE_COUNT`) - 1).
 With `SIDE_EN` the topmost bit enables the side-set for that instruction.
 Side-set writes `SIDE_COUNT - SIDE_EN` pins starting at `SIDE_BASE` (or their directions,
 with `SIDE_PINDIRS`), on every tick the instruction issues, including ticks it stalls.
+Bit 0 of the side-set value goes to `SIDE_BASE`, bit 1 to the next pin, and so on.
+Without `SIDE_EN` side-set is mandatory, so an instruction written with no `side` value drives
+the side-set pins to 0. That includes the instructions the loader forces (see [host.md](host.md)).
 
 | Opcode | Mnemonic | Arguments |
 |---|---|---|
@@ -146,6 +153,7 @@ Stalls until the condition holds.
 | 4-7 | | At once |
 
 Pins are relative to `IN_BASE`, or absolute GPIO numbers with `gpio` (bit 14).
+A `WAIT` watches one pin or flag; to wait for either of two pins, poll them in a loop.
 The edge and change sources compare against what the SM saw on its own ticks, so a pulse
 shorter than a tick can be missed when the clock divider is above 1.
 
@@ -232,7 +240,8 @@ Each SM has a CRC (or LFSR) register and polynomial. For each fed bit `b`:
   `f = CRC[0] ^ b; CRC = (CRC >> 1) ^ (f ? POLY : 0)`.
 
 Any width from 1 to 32 bits works without a width setting: align the polynomial and the initial
-value, and the unused bits stay 0. `CRC_FEED_OUT` and `CRC_FEED_IN` feed it from `OUT` and `IN`;
+value, and the unused bits stay 0. `CRC_FEED_OUT` and `CRC_FEED_IN` feed it from `OUT` and `IN`,
+one bit per instruction: bit 0 of the data shifted out or in, whatever the count;
 `MOV`/`SET` to `CRC` and `POLY` set it up, and `MOV` from `CRC` reads it.
 
 | Use | `.crc` setting | Check |
@@ -273,8 +282,8 @@ Per SM, written by the host (see [host port](host.md)):
 
 After reset: `CLKDIV` 1, `WRAP_TOP` 63, shifts to the right, thresholds 32, everything else 0.
 
-FIFOs hold two words each way; `FJOIN_TX` or `FJOIN_RX` gives one direction all four (and
-empties both). With `ROUTE`, pushes go to the TX FIFO of the next SM in the ring
+FIFOs hold two words each way; `FJOIN_TX` or `FJOIN_RX` gives one direction all four, leaves the
+other direction with none, and empties both. Autopush happens only on `IN`. With `ROUTE`, pushes go to the TX FIFO of the next SM in the ring
 SM0 → SM1 → SM2 → SM0, so SMs form pipelines without the host.
 
 ## Assembler
@@ -308,6 +317,10 @@ writes that load it. The syntax follows the RP2040's `pioasm` where the instruct
 label:
     out pins, 1   side 0 [7]   ; instruction, side-set value, delay
 ```
+
+Defaults: with no `.wrap_target` and `.wrap` the program loops from its first instruction to its
+last; `push` and `pull` block unless written `noblock`; `.crc` starts from 0 unless given `init`;
+`.shift_out right autopull 8` turns on autopull, as `autopush` does for `.shift_in`.
 
 Pins are numbers (0-31), names (`uio0`-`uio7`, `uo0`-`uo6`, `ui0`-`ui7`, `v0`-`v7` for the
 internal pins, `gpio12`), or symbols. Values are integer expressions (`+ - * / % << >> & | ^ ~`)

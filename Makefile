@@ -3,7 +3,7 @@
 
 .DEFAULT_GOAL := check
 export UV_PROJECT_ENVIRONMENT := $(CURDIR)/.venv
-.PHONY: check fix lint test rtl gl synth
+.PHONY: check fix lint test rtl gl synth blind
 
 check: lint test rtl ## Lint, typecheck, model tests, and RTL tests in lockstep with the model.
 
@@ -26,6 +26,10 @@ rtl: ## Every scenario on the RTL (Icarus Verilog), each output compared with th
 gl: ## Every scenario on the gate-level netlist (copy it to test/gate_level_netlist.v, set PDK_ROOT), in lockstep with the model.
 	. .venv/bin/activate && $(MAKE) -C test -s clean && $(MAKE) -C test -s GATES=yes
 	uv run python -m cocotb_tools.check_results test/results.xml
+
+blind: ## The blind test: five protocols written from the docs alone, graded on the golden model.
+	uv sync --locked
+	for p in onewire can i2s swd wiegand; do uv run python blind_test/grade/run.py $$p | tail -1; done
 
 fix: ## Apply lint and format fixes.
 	uv run ruff check --fix .

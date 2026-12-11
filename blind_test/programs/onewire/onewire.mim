@@ -1,0 +1,51 @@
+; 1-Wire bus controller, standard speed, on one SM.
+;
+; Bus: GPIO 0 (uio0), open-drain. Writing 0 pulls the bus low, writing 1 releases it;
+; the controller never drives the bus high.
+; Clock divider 60 at 60 MHz: one tick = 1 us, so delays below are microseconds.
+;
+; Host command word (TX FIFO), one per operation:
+;   bit 8 set       : reset + presence detect. Pushes one word; bit 31 is the bus level
+;                     sampled 70 us after the reset pulse is released (0 = presence).
+;   bit 8 clear     : one byte time slot sequence ("touch"), LSB first, data in bits 7:0.
+;                     A 1 bit is a write-1 slot, which is also a read slot; a 0 bit is a
+;                     write-0 slot. The bus is sampled 9 us into every slot.
+;     bit 9 set     : push the 8 sampled bits; the byte read is in bits 31:24.
+;     bit 9 clear   : push nothing (plain write).
+; Reading a byte = command 0x2FF. Writing a byte d = command d (0x200|d to get an echo back).
+
+.program onewire
+.define BUS uio0
+.opendrain BUS
+.set_pins BUS 1
+.out_pins BUS 1
+.in_pins BUS
+.initial BUS=1
+.clkdiv 60
+.shift_out right            ; LSB first
+.shift_in right             ; sampled bits enter at bit 31; after 8 the byte is in 31:24
+
+.wrap_target
+top:
+    pull                    ; wait for a command (bus released, idle)
+    mov x, osr
+    shr x, 8                ; x = command bits 31:8 (bit0 = reset, bit1 = push result)
+    jmp x0, reset
+    set y, 7                ; 8 slots
+slot:                       ; t (us) from the start of the slot
+    set pins, 0 [5]         ; t=0..5   bus low
+    out pins, 1 [2]         ; t=6..8   data bit: 1 releases (write-1 / read), 0 keeps low
+    in pins, 1 [51]         ; t=9      sample the bus; t=9..60
+    set pins, 1 [7]         ; t=61..68 release (write-0 low = 61 us), recovery
+    jmp y--, slot           ; t=69     next slot starts at t=70
+    jmp !x, top             ; plain write: no result
+    push                    ; read / echo: byte in ISR bits 31:24
+.wrap
+
+reset:
+    set pins, 0 [239]       ; reset pulse: low for 480 us
+    nop [239]
+    set pins, 1 [69]        ; release, wait 70 us
+    in pins, 1 [204]        ; sample presence (0 = a device answered)
+    push [204]              ; finish 480 us after the release
+    jmp top

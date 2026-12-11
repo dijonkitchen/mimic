@@ -1,0 +1,36 @@
+; Wiegand receiver: D0 on ui0 (GPIO 16), D1 on ui1 (GPIO 17), both idle high.
+; Each bit is a low pulse on D0 (0) or D1 (1). The bit value equals the level
+; of D0 during the pulse, so "in pins, 1" with IN_BASE = D0 shifts the bit in.
+; ISR shifts left: the last bit ends up in bit 0; the ISR count is the bit count.
+; End of frame: no new pulse for GAP_ITERS*3 cycles after a pulse ends.
+; Per frame two words are pushed: the value, then the bit count.
+
+.program wiegand
+.define D0 ui0
+.define GAP_ITERS 8000        ; 8000 * 3 cycles = 24000 cycles = 400 us at 60 MHz
+.in_pins D0
+.shift_in left                ; no autopush, threshold 32
+.fifo rx                      ; 4-word RX FIFO: room for two frames
+
+    wait 1 pin 0              ; at start, wait for both lines idle (high), so a
+    wait 1 pin 1              ; reader not yet powered does not look like a bit
+idle:
+    jmp !pin 0, bit           ; D0 low: a 0
+    jmp !pin 1, bit           ; D1 low: a 1
+    jmp idle
+bit:
+    in pins, 1                ; shift in D0's level (0 for a D0 pulse, 1 for a D1 pulse)
+    wait 1 pin 0              ; wait for the pulse to end on both lines
+    wait 1 pin 1
+    set x, GAP_ITERS
+gap:
+    jmp !pin 0, bit
+    jmp !pin 1, bit
+    jmp x--, gap
+    ; timeout: end of frame
+    mov x, count              ; bits 5:0 = ISR count
+    push block                ; value (clears ISR and its count)
+    and x, 0x3F
+    mov isr, x
+    push block                ; bit count
+    jmp idle

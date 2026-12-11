@@ -1,0 +1,37 @@
+; I2S (Philips) transmitter, 16-bit stereo, one TX word per frame: (left << 16) | (right & 0xFFFF)
+; BCLK = uo0 (GPIO 8), WS = uo1 (GPIO 9), SD = uo2 (GPIO 10)
+; 60 MHz clock, divider 1: BCLK period 32 cycles (16 low, 16 high), 32 BCLKs per frame.
+; Side-set value: bit 0 = BCLK, bit 1 = WS.
+.program i2s_tx
+.side_set 2
+.side_pins uo0
+.out_pins uo2 1
+.shift_out left autopull 32
+.fifo tx
+.clkdiv 1
+
+; Prologue (run once): idle with WS high and BCLK low until the first word arrives, then one
+; BCLK period with WS high and one with WS low (SD low), so the first left word is preceded by a
+; WS falling edge one BCLK before its MSB, exactly as between later frames, and a receiver that
+; tracks WS at rising BCLK edges sees WS high, then low.
+    pull block           side 0b10 [15]     ; idle; then 16 cycles BCLK low after data arrives
+    nop                  side 0b11 [15]     ; BCLK high, WS high
+    nop                  side 0b00 [15]     ; BCLK low, WS falls
+    nop                  side 0b01 [15]     ; BCLK high
+.wrap_target
+; bit periods j = 0 .. 14: WS low (left word bits 15..1)
+    out pins, 1          side 0b00 [15]     ; j = 0: left MSB (autopull refills here)
+    set x, 13            side 0b01 [15]
+lpa:
+    out pins, 1          side 0b00 [15]     ; j = 1 .. 14
+    jmp x--, lpa         side 0b01 [15]
+; j = 15: WS goes high one BCLK before the right MSB (left LSB on SD)
+    out pins, 1          side 0b10 [15]
+    set x, 14            side 0b11 [15]
+lpb:
+    out pins, 1          side 0b10 [15]     ; j = 16 .. 30: right bits 15..1
+    jmp x--, lpb         side 0b11 [15]
+; j = 31: WS goes low one BCLK before the next left MSB (right LSB on SD)
+    out pins, 1          side 0b00 [15]
+    nop                  side 0b01 [15]
+.wrap
