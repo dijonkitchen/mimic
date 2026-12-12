@@ -14,7 +14,7 @@ Ethernet, NRZI, bit stuffing and CRC5/CRC16 for USB, clock recovery for both.
 | | |
 |---|---|
 | Process, area | IHP SG13CMOS5L, 8x4 Tiny Tapeout tiles (1.22 mm²), about 410,000 µm² of cells |
-| Clock | 60 MHz (one clock domain) |
+| Clock | 60 MHz at room temperature, 50 MHz hot and at low voltage (one clock domain) |
 | State machines | 3, each with X, Y, ISR, OSR, CRC/LFSR, clock divider, 2+2-word FIFOs |
 | Program memory | 64 x 32-bit instructions, shared |
 | Pins | 8 bidirectional (open-drain capable), 7 outputs, 5 inputs, 8 internal; the host port uses 4 |
@@ -99,6 +99,6 @@ Tiny Tapeout template) run the same flow, the tests, and precheck.
 
 Every scenario passes on the golden model, on the RTL, and on the routed gate-level netlist, each
 in lockstep with the model. Tiny Tapeout's flow runs end to end: detailed routing with zero
-violations, a GDS, and timing at 60 MHz met at the typical corner (the slow corner needs about
-38 MHz). Tiny Tapeout's precheck passes. The chip has not been fabricated. The
+violations, a GDS, and timing met for the chip's rating: 60 MHz at room temperature and 50 MHz hot
+and at low voltage (sign-off reports 83 and 52 MHz). Tiny Tapeout's precheck passes. The chip has not been fabricated. The
 [verification write-up](docs/verification.md#hardening) has the numbers.

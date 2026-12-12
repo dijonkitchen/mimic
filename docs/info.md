@@ -13,6 +13,7 @@ Full documentation: [architecture](architecture.md), [instruction set](isa.md), 
 ## How to test
 
 Clock the design at 60 MHz (10 Mb/s Ethernet needs it; everything else works slower) and reset it.
+Mimic is rated for 60 MHz at room temperature and 50 MHz hot (125 °C) and at low voltage (1.08 V).
 The RP2350 talks to the host port: `ui[5]` CS_N, `ui[6]` SCK, `ui[7]` MOSI, `uo[7]` MISO, SPI mode 0, SCK at most clk/6.
 Read register `0x40`: it returns `0x4D494D31` ("MIM1").
 

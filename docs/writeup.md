@@ -100,9 +100,9 @@ assembler defaults and more); those gaps are now filled in [isa.md](isa.md) and
 Mimic fills 8x4 Tiny Tapeout tiles on IHP SG13CMOS5L: 411,000 µm² of cells after synthesis,
 515,000 µm² (43% of the core) after clock tree synthesis, repair and routing. Tiny Tapeout's flow
 runs end to end: detailed routing with zero violations, zero antenna violations, LVS clean, and a
-GDS. All 41 scenarios pass at gate level on the routed netlist. Timing at 60 MHz is met at the
-typical corner (+0.13 ns) and the fast corner; the slow corner (1.08 V, 125 °C) needs about
-38 MHz. Tiny Tapeout's precheck passes, with zero violations from IHP's DRC deck. [Verification](verification.md#hardening)
+GDS. All 41 scenarios pass at gate level on the routed netlist. Mimic is rated for 60 MHz at room
+temperature, where sign-off reports 83 MHz, and for 50 MHz hot and at low voltage (1.08 V, 125 °C),
+where it reports 52 MHz. Tiny Tapeout's precheck passes, with zero violations from IHP's DRC deck. [Verification](verification.md#hardening)
 has every number.
 
 Routing was the hard part. A project on this process may use only Metal2 to Metal4, so it has a
@@ -143,8 +143,10 @@ models, not on trusting whoever wrote the RTL.
 
 - Three state machines, not four: three protocols at once, or a two-SM pipeline (USB receive, a
   UART baud converter) and one more. The register map keeps room for a fourth.
-- At the slow corner the chip needs about 38 MHz, too slow for 10BASE-T; a few long nets that
-  timing repair restructured after the repeaters went in carry the worst paths.
+- Hot and at low voltage the chip is rated for 50 MHz, too slow for 10BASE-T, which needs 60.
+  Every instruction is read from the shared memory and crosses most of the die before the adder,
+  in one tick. Build settings took the slow corner from 43 to 52 MHz and then stopped gaining;
+  reaching 60 there would mean moving or copying the memory next to each state machine.
 - 64 words of program memory is the binding limit: a complete USB device does not fit. An IHP
   SRAM macro behind per-SM fetch buffers could hold several times more.
 - FIFOs of two words each way make the host keep up early; streaming at 10 Mb/s needs the host's

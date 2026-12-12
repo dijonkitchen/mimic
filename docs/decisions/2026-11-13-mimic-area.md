@@ -127,3 +127,5 @@ Ring routing loses arbitrary fan-in (two SMs feeding one), which no example need
 2026-11-14: with four state machines, synthesis 521,000 µm²; timing repaired for 60 MHz at every corner before routing (slow corner −0.16 ns); global routing converged and detailed routing did not.
 
 2026-11-15: with three, synthesis 411,000 µm²; detailed routing at zero violations, zero antenna violations, LVS clean; 60 MHz met at the typical (+0.13 ns) and fast corners, about 38 MHz at the slow corner.
+
+2026-12-12: setup repair that keeps its repeaters, timing-driven placement, repeaters on wires over 250 µm and 2 to 3 ns of extra setup margin took the slow corner to 52 MHz (typical 83, fast 126), with all 41 scenarios passing at gate level and Tiny Tapeout's precheck passing. Further tuning stopped gaining, so the chip is rated 60 MHz at room temperature and 50 MHz hot and at low voltage; only 10BASE-T needs 60.

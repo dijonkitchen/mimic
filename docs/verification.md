@@ -188,18 +188,35 @@ With four state machines the chip did not route; with three ([decision](decision
 | Global routing (Metal2-Metal4) | 53 seconds; Metal3 57% used, about 100 overflow (four SMs: 5,210) |
 | Repair after global routing: slew, capacitance, long wires, setup with routing parasitics | 720 repeaters on 613 long wires; setup met at every corner on the estimate; 39,164 cells, 514,898 µm², 43% |
 | Detailed routing | **0 violations** after 19 passes (37,215 after the first), 1 h 9 min; 0 antenna violations after one repair round; 2.69 m of wire |
-| Sign-off timing at 60 MHz, extracted parasitics | Typical (1.20 V, 25 °C): setup +0.13 ns, hold +0.29 ns. Fast (1.32 V, −40 °C): setup +5.86 ns, hold +0.11 ns. Slow (1.08 V, 125 °C): setup −9.63 ns on 1,184 endpoints (about 38 MHz), hold +0.60 ns |
-| Electrical | 24 max-slew and 3 max-capacitance violations at the slow corner (272 and 29 before the post-routing repairs) |
+| Sign-off timing at 60 MHz, extracted parasitics | Typical (1.20 V, 25 °C): about 83 MHz (setup +4.5 ns). Fast (1.32 V, −40 °C): about 126 MHz (setup +8.7 ns). Slow (1.08 V, 125 °C): about 52 MHz (setup −2.6 ns at 60 MHz, so met at the 50 MHz rating). No hold violations at any corner |
+| Electrical | No max-capacitance violations; max-slew violations remain at the slow corner only (the first build had 24 slew and 3 capacitance) |
 | LVS (netgen) and overlaps | The layout matches the netlist; 0 errors, 0 illegal overlaps |
 | Power (typical, OpenSTA estimate) | 10.1 mW |
 | Gate level, routed netlist (fill, decap and antenna cells included) | All 41 scenarios pass in lockstep with the model |
 | Tiny Tapeout precheck (IHP's KLayout DRC deck, pins, boundary, layers, cell names, Verilog) | **Passes**: every check, 0 DRC violations (2 h 15 min, most of it the DRC deck's connectivity) |
 
-The chip is rated for 60 MHz at the typical corner, where the demo board runs it, and LibreLane's
-setup check covers the typical and fast corners (`SETUP_VIOLATION_CORNERS`). At the slow corner
-it needs about 38 MHz: everything but 10BASE-T works there. The worst slow paths run through a
-few long nets that timing repair restructured after the repeaters went in (one is 2.4 mm from a
-single small gate); closing them is the next step.
+The timing, slew and capacitance rows come from the build with the slow-corner settings below;
+the other rows are from the first routed build, before those settings.
+
+The chip is rated for 60 MHz at room temperature (the typical corner, where the demo board runs
+it) and for 50 MHz hot and at low voltage (the slow corner). LibreLane's setup check covers the
+typical and fast corners (`SETUP_VIOLATION_CORNERS`), since the flow has one clock period. At the
+slow corner everything but 10BASE-T works at 50 MHz.
+
+The slow corner went from 43 to 52 MHz on settings alone, measured one build at a time:
+
+| Build | Slow / typical / fast (MHz) |
+|---|---|
+| Before these settings | 42.6 / 67.8 / 102.6 |
+| Setup repair keeps its repeaters (`*_SETUP_BUFFER_REMOVAL` false) | 44.9 / 71.4 / 108.9, one hold violation at the fast corner |
+| Plus timing-driven placement and repeaters on wires over 250 µm | 46.9 / 74.3 / 113.2 |
+| Repair aims for 2 ns (placement) and 3 ns (global routing) of extra setup slack | 50.8 / 80.5 / 121.6 |
+| All of these, with hold margins 0.2 and 0.15 ns (the shipped settings) | 52.1 / 82.6 / 126.1, no hold violations |
+
+Each step gained less than the one before. Every instruction is read from the shared memory,
+crosses most of the die, and goes through decode and the adder in the same tick; repair only
+changes how that wire is buffered. 60 MHz hot would take moving or copying the memory next to
+each state machine.
 
 What the flow showed, each now a setting with a comment in `src/config.json` or a change to the
 RTL (the [area and timing decision](decisions/2026-11-13-mimic-area.md) has the measurements):
