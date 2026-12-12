@@ -45,8 +45,8 @@
   "//": "400 um. The memory's read ports drive their state machines across most of the die; routed,",
   "//": "those wires reached 0.24 pF and 4.7 ns slews at the slow corner although every estimate",
   "//": "before routing called them short.",
-  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 400,
-  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 400,
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 250,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 250,
 
   "//": "SETUP_VIOLATION_CORNERS - The flow fails on setup violations at the typical and fast corners.",
   "//": "Mimic is rated for 60 MHz at the typical corner, where the demo board runs it; at the slow",
@@ -62,9 +62,16 @@
   "//": "(Tiny Tapeout allows congestion); more passes did not remove it.",
   "GRT_OVERFLOW_ITERS": 20,
 
+  "//": "Slow-corner experiment: see the branch's commit message.",
+  "GRT_RESIZER_SETUP_BUFFER_REMOVAL": false,
+  "PL_RESIZER_SETUP_BUFFER_REMOVAL": false,
+  "PL_TIMING_DRIVEN": true,
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 2.0,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 3.0,
+
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.2,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
