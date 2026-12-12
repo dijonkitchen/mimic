@@ -62,6 +62,12 @@
   "//": "(Tiny Tapeout allows congestion); more passes did not remove it.",
   "GRT_OVERFLOW_ITERS": 20,
 
+  "//": "Slow-corner experiment: see the branch's commit message.",
+  "GRT_RESIZER_SETUP_BUFFER_REMOVAL": false,
+  "PL_RESIZER_SETUP_BUFFER_REMOVAL": false,
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 2.0,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 3.0,
+
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
