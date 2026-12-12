@@ -1,5 +1,5 @@
-# `make check` is what CI runs for this project (see the root .github/workflows/projects.yml).
-# Run inside the root `make shell` environment, which provides Python, uv and Icarus Verilog.
+# `make check` runs the lint, model and RTL tests locally. It needs Python, uv and Icarus Verilog.
+# On GitHub, .github/workflows/test.yaml runs the RTL tests and gds.yaml hardens and checks the chip.
 
 .DEFAULT_GOAL := check
 export UV_PROJECT_ENVIRONMENT := $(CURDIR)/.venv
