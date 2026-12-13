@@ -16,6 +16,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: YosysHQ/setup-oss-cad-suite@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}  # read-only release lookup; avoids the anonymous rate limit
       - name: FIFOs against a queue model (${{ matrix.task }})
         run: cd formal && sby -f fifo.sby ${{ matrix.task }}
       - name: Show the counterexample
