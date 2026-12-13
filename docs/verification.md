@@ -212,6 +212,7 @@ The slow corner went from 43 to 52 MHz on settings alone, measured one build at 
 | Plus timing-driven placement and repeaters on wires over 250 µm | 46.9 / 74.3 / 113.2 |
 | Repair aims for 2 ns (placement) and 3 ns (global routing) of extra setup slack | 50.8 / 80.5 / 121.6 |
 | All of these, with hold margins 0.2 and 0.15 ns (the shipped settings) | 52.1 / 82.6 / 126.1, no hold violations |
+| The same with 3.5 and 5 ns of extra setup slack | 50.9 / 80.4 / 122.1: aiming further past setup made it slower |
 
 Each step gained less than the one before. Every instruction is read from the shared memory,
 crosses most of the die, and goes through decode and the adder in the same tick; repair only
