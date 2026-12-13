@@ -147,7 +147,7 @@ models, not on trusting whoever wrote the RTL.
   reports 60.4 MHz, 0.1 ns to spare, too little to promise. Build settings took the slow corner
   from 43 to 52 MHz, correcting the wire capacitance the build estimates from took it to 57.5, and
   reading each instruction a cycle early took it to 60.4: the memory read no longer sits in front
-  of the adder in the same cycle.
+  of the adder in the same cycle. The fast corner keeps only a small hold margin at these settings.
 - 64 words of program memory is the binding limit: a complete USB device does not fit. An IHP
   SRAM macro behind per-SM fetch buffers could hold several times more.
 - FIFOs of two words each way make the host keep up early; streaming at 10 Mb/s needs the host's

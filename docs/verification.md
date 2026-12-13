@@ -195,7 +195,8 @@ sample point drifted when slowed with the clock divider (now slowed with ticks p
 
 ## Hardening
 
-Tiny Tapeout's flow (LibreLane 3.1.0.dev4, IHP SG13CMOS5L, 8x4 tiles: 1724 x 711 µm) on this
+Tiny Tapeout's flow (LibreLane 3.1.0rc1 with the IHP PDK at `e73adb40`, as Tiny Tapeout's GitHub
+Action pins them since 2026-12-08; IHP SG13CMOS5L, 8x4 tiles: 1724 x 711 µm) on this
 design, with the settings in `src/config.json` and the [area and timing decision](decisions/2026-11-13-mimic-area.md).
 With four state machines the chip did not route; with three ([decision](decisions/2026-11-14-mimic-three-sms.md)) it does.
 
@@ -248,6 +249,11 @@ from the shared memory, crossed most of the die, and went through decode and the
 tick, and repair only changed how that wire was buffered. Reading each instruction a cycle early,
 from the next PC into a register, splits that path in two: the memory read ends at the register,
 and the next cycle starts from it. That took the slow corner to 60.4 MHz with the same settings.
+
+The 57.5 MHz build kept only 0.04 ns of hold slack at the fast corner, and a hold failure can't
+be fixed by slowing the clock. The same build with hold margins 0.2 and 0.15 ns kept 0.15 ns of
+hold slack and reached 55.5 / 87.9 / 133.2 MHz. Sign-off shows no hold violations at any corner
+for the shipped build either way; the margin is what's thin.
 
 What the flow showed, each now a setting with a comment in `src/config.json` or a change to the
 RTL (the [area and timing decision](decisions/2026-11-13-mimic-area.md) has the measurements):
