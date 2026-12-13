@@ -51,6 +51,8 @@
   "//": "PL_TIMING_DRIVEN - Global placement weights the nets on failing paths, so the instruction",
   "//": "memory's read ports and the state machines that use them pull together.",
   "PL_TIMING_DRIVEN": true,
+  "GRT_RESIZER_SETUP_BUFFER_REMOVAL": false,
+  "PL_RESIZER_SETUP_BUFFER_REMOVAL": false,
 
   "//": "LAYERS_RC - Wire capacitance for the estimates that placement, timing repair and global routing",
   "//": "work from. This PDK's LibreLane config sets none, so OpenROAD falls back on the tech LEF, which",
