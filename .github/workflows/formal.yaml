@@ -8,16 +8,21 @@ on: [push, workflow_dispatch]
 jobs:
   formal:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [depth2, depth4]
     steps:
       - uses: actions/checkout@v6
       - uses: YosysHQ/setup-oss-cad-suite@v4
-      - name: FIFOs against a queue model
-        run: cd formal && sby -f fifo.sby
+      - name: FIFOs against a queue model (${{ matrix.task }})
+        run: cd formal && sby -f fifo.sby ${{ matrix.task }}
       - name: Show the counterexample
         if: failure()
-        run: cat formal/fifo_*/engine_0/trace_tb.v || true
+        run: cat formal/fifo_${{ matrix.task }}/engine_0/trace_tb.v || true
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: formal-traces
-          path: formal/fifo_*/
+          name: formal-traces-${{ matrix.task }}
+          path: formal/fifo_${{ matrix.task }}/

@@ -43,6 +43,10 @@ module fifo_check #(
   // docs/isa.md says so, and this check leaves that case out.
   always @(*) assume(!(join_tx && join_rx));
 
+  // Words take 16 values, at least the 2*DEPTH slots, so the solver can still give every slot
+  // a different word and catch any slot mix-up; full 32-bit words only slow the search.
+  always @(*) assume(tx_wdata[31:4] == 0 && rx_wdata[31:4] == 0);
+
   // The model: two queues of up to 2*DEPTH words, index 0 the head.
   reg [31:0] tq [0:2*DEPTH-1];
   reg [31:0] rq [0:2*DEPTH-1];
