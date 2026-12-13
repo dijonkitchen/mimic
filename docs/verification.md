@@ -189,7 +189,7 @@ With four state machines the chip did not route; with three ([decision](decision
 | Repair after global routing: slew, capacitance, long wires, setup with routing parasitics | 720 repeaters on 613 long wires; setup met at every corner on the estimate; 39,164 cells, 514,898 µm², 43% |
 | Detailed routing | **0 violations** after 19 passes (37,215 after the first), 1 h 9 min; 0 antenna violations after one repair round; 2.69 m of wire |
 | Sign-off timing at 60 MHz, extracted parasitics | Typical (1.20 V, 25 °C): about 92 MHz (setup +5.7 ns). Fast (1.32 V, −40 °C): about 139 MHz (setup +9.4 ns). Slow (1.08 V, 125 °C): about 57.5 MHz (setup −0.8 ns at 60 MHz, so met at the 50 MHz rating). No hold violations at any corner |
-| Electrical | No max-slew or max-capacitance violations at any corner (the first build had 24 slew and 3 capacitance) |
+| Electrical | No max-capacitance violations. 10 max-slew violations at the slow corner only (hot, low voltage), none at typical or fast; the 52.1 MHz build had 2. On those nets the delay is computed past the range the cell library was measured over, so the slow-corner speed is less exact than the others. |
 | LVS (netgen) and overlaps | The layout matches the netlist; 0 errors, 0 illegal overlaps |
 | Power (typical, OpenSTA estimate) | 10.1 mW |
 | Gate level, routed netlist (fill, decap and antenna cells included) | All 41 scenarios pass in lockstep with the model |
@@ -215,7 +215,7 @@ The slow corner went from 43 to 57.5 MHz on settings alone, measured one build a
 | The same with 3.5 and 5 ns of extra setup slack | 50.9 / 80.4 / 122.1: aiming further past setup made it slower |
 | 52.1 build plus measured wire capacitance (`LAYERS_RC`) | 54.0 / 85.3 / 128.3, slew violations at the slow and typical corners |
 | The same with 1.5 ns of extra setup slack | 55.4 / 87.2 / 131.2 |
-| Measured wire capacitance, timing-driven placement, repeaters over 400 µm, 1.5 ns extra slack at placement only, default repeater removal, hold margins 0.1 and 0.05 ns (the shipped settings) | 57.5 / 91.6 / 139.3, no hold, slew or capacitance violations |
+| Measured wire capacitance, timing-driven placement, repeaters over 400 µm, 1.5 ns extra slack at placement only, default repeater removal, hold margins 0.1 and 0.05 ns (the shipped settings) | 57.5 / 91.6 / 139.3, no hold or capacitance violations, 10 slew violations at the slow corner |
 
 Without `LAYERS_RC`, OpenROAD takes wire capacitance from the tech LEF, which leaves out coupling;
 OpenRCX's extraction of Mimic's routed layout gives about twice that (1.86x on Metal2 and Metal4,
