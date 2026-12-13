@@ -1,0 +1,14 @@
+[options]
+mode bmc
+depth 24
+
+[engines]
+smtbmc yices
+
+[script]
+read -formal mimic_fifo.v fifo_check.v
+prep -top fifo_check
+
+[files]
+../src/mimic_fifo.v
+fifo_check.v

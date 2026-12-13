@@ -1,0 +1,20 @@
+name: formal
+
+# Formal checks with SymbiYosys: formal/fifo.sby proves the TX/RX FIFOs match a plain queue
+# model for every input sequence up to its depth.
+
+on: [push, workflow_dispatch]
+
+jobs:
+  formal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: YosysHQ/setup-oss-cad-suite@v4
+      - name: FIFOs against a queue model
+        run: cd formal && sby -f fifo.sby
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: formal-traces
+          path: formal/fifo/

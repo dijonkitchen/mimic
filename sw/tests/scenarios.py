@@ -50,6 +50,47 @@ async def blink(b: Bench) -> None:
 
 
 @scenario
+async def imem_rewrite_while_running(b: Bench) -> None:
+    """The host rewrites instructions while an SM runs them; the new word takes effect on the
+    same cycle on the RTL as on the model (a one-cycle slip fails the lockstep check)."""
+    prog = assemble(
+        """
+        .set_pins uio0 2
+        .pindirs uio0 uio1
+            set pins, 1
+        """
+    )
+    word = {v: assemble(f".set_pins uio0 2\n set pins, {v}").instrs[0] for v in (1, 2, 3)}
+    await b.load(prog, 0, start=True)
+    await b.step(8)
+    assert b.uio_out & 3 == 1
+    # A one-instruction loop: every write lands on the word being fetched.
+    for v in (2, 3, 1, 2):
+        await b.write(0, word[v])
+        await b.step(8)
+        assert b.uio_out & 3 == v, (v, b.uio_out & 3)
+    # A two-instruction loop: writes land on the word being fetched or on the other one.
+    await b.stop(1)
+    prog2 = assemble(
+        """
+        .set_pins uio0 2
+        .pindirs uio0 uio1
+            set pins, 1
+            set pins, 2
+        """
+    )
+    await b.load(prog2, 0, start=True)
+    for v in (3, 1, 3, 2, 1, 3):
+        await b.write(1, word[v])
+        await b.step(5)
+    seen = set()
+    for _ in range(8):
+        await b.step()
+        seen.add(b.uio_out & 3)
+    assert seen == {1, 3}, seen
+
+
+@scenario
 async def fifo_echo(b: Bench) -> None:
     prog = assemble(
         """

@@ -1,0 +1,84 @@
+name: mutation
+
+# Plants one small bug at a time in the RTL (test/mutate.py) and runs every scenario in
+# lockstep with the golden model; a killed mutant is one the tests caught. Run by hand:
+# each mutant is a full RTL test run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: "Mutants to try (a seeded sample of all sites)"
+        default: "40"
+      seed:
+        description: "Sample seed"
+        default: "1"
+
+jobs:
+  pick:
+    runs-on: ubuntu-24.04
+    outputs:
+      ids: ${{ steps.pick.outputs.ids }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: pick
+        run: echo "ids=$(python3 test/mutate.py list '${{ inputs.count }}' '${{ inputs.seed }}')" >> "$GITHUB_OUTPUT"
+
+  mutant:
+    needs: pick
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        id: ${{ fromJSON(needs.pick.outputs.ids) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - name: Install iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install Python packages
+        run: pip install -r test/requirements.txt
+      - name: Plant the mutant
+        run: python3 test/mutate.py apply ${{ matrix.id }} | tee mutant.txt
+      - name: Run every scenario
+        run: |
+          cd test
+          make clean
+          if make && python -m cocotb_tools.check_results results.xml; then
+            verdict=survived
+          else
+            verdict=killed
+          fi
+          cd ..
+          echo "$verdict $(cat mutant.txt)" > result-${{ matrix.id }}.txt
+          cat result-${{ matrix.id }}.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: result-${{ matrix.id }}
+          path: result-${{ matrix.id }}.txt
+
+  summary:
+    needs: mutant
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: result-*
+          merge-multiple: true
+      - name: Summarize
+        run: |
+          total=$(cat result-*.txt | wc -l)
+          killed=$(grep -c '^killed' result-*.txt | awk -F: '{s+=$2} END {print s}')
+          {
+            echo "## Mutation testing: $killed of $total mutants killed"
+            echo
+            echo "Survivors (a gap in the tests, or a change that makes no difference):"
+            echo
+            grep -h '^survived' result-*.txt | sed 's/^survived /- `/; s/$/`/' || echo "none"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
