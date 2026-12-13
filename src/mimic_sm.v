@@ -34,6 +34,9 @@ module mimic_sm #(
     // Shared instruction memory read port.
     output wire [5:0]  imem_addr,
     input  wire [31:0] imem_data,
+    input  wire        imem_wb_en,
+    input  wire [5:0]  imem_wb_addr,
+    input  wire [31:0] imem_wb_data,
 
     // GPIO space: 0-7 uio, 8-15 uo, 16-23 ui, 24-31 internal.
     input  wire [31:0] pins_in,
@@ -157,7 +160,7 @@ module mimic_sm #(
   // Architectural state
   // ---------------------------------------------------------------------------
   reg [5:0]  pc;
-  reg [31:0] x, y, isr, osr, crc, poly, exec_reg;
+  reg [31:0] x, y, isr, osr, crc, poly, exec_reg, ir;
   reg [5:0]  isr_cnt, osr_cnt;
   reg [7:0]  delay_cnt;
   reg        exec_pending;
@@ -198,8 +201,13 @@ module mimic_sm #(
   // ---------------------------------------------------------------------------
   // Fetch and decode
   // ---------------------------------------------------------------------------
-  assign imem_addr = pc;
-  wire [31:0] ins = exec_pending ? exec_reg : imem_data;
+  // The memory is read at the PC the next cycle will run (pc_d, below) and the word registered
+  // in ir, so ir always holds the word at pc. Execution then starts from a register, and the
+  // long wire from the shared memory ends at a flip-flop instead of running on through decode
+  // and the adder in the same cycle. Timing and results are the same as reading at pc.
+  wire [5:0]  pc_d;
+  assign imem_addr = pc_d;
+  wire [31:0] ins = exec_pending ? exec_reg : ir;
 
   wire [3:0]  op     = ins[31:28];
   wire [7:0]  sd     = ins[27:20];
@@ -610,6 +618,18 @@ module mimic_sm #(
 
   wire [5:0] pc_inc = (pc == wrap_top) ? wrap_bot : pc + 6'd1;
 
+  // The PC the next cycle runs: what the state update below loads into pc.
+  assign pc_d = (!restart && exec_cycle && !stall)
+              ? (jump ? jump_tgt : (exec_pending ? pc : pc_inc))
+              : pc;
+
+  // A host write that lands next cycle replaces the word read now, as it would have replaced
+  // the asynchronous read of pc in that cycle.
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) ir <= 32'd0;
+    else ir <= (imem_wb_en && imem_wb_addr == pc_d) ? imem_wb_data : imem_data;
+  end
+
   // ---------------------------------------------------------------------------
   // State update
   // ---------------------------------------------------------------------------
@@ -636,7 +656,7 @@ module mimic_sm #(
         wait_active <= wait_active_n; wait_ref <= wait_ref_n; irq_waiting <= irq_waiting_n;
         last_stall <= stall;
         if (!stall) begin
-          pc <= jump ? jump_tgt : (exec_pending ? pc : pc_inc);
+          pc <= pc_d;
           delay_cnt <= exec_req ? 8'd0 : delay_val;
           exec_pending <= exec_req;
           if (exec_req) exec_reg <= exec_val;

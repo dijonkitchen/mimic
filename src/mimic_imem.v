@@ -22,7 +22,12 @@ module mimic_imem (
     input  wire [5:0]  raddr2,
     output wire [31:0] rdata0,
     output wire [31:0] rdata1,
-    output wire [31:0] rdata2
+    output wire [31:0] rdata2,
+    // The write that lands in the next cycle: a read registered at the end of this cycle takes
+    // wb_data in place of the word at wb_addr, so it sees what an asynchronous read would see.
+    output wire        wb_en,
+    output wire [5:0]  wb_addr,
+    output wire [31:0] wb_data
 );
 
 `ifndef MIMIC_IMEM_FF
@@ -52,11 +57,17 @@ module mimic_imem (
     end
   endgenerate
   /* verilator lint_on LATCH */
+  assign wb_en   = we_q;
+  assign wb_addr = waddr_q;
+  assign wb_data = wdata_q;
 `else
   reg [31:0] mem [0:63];
   always @(posedge clk) begin
     if (we) mem[waddr] <= wdata;
   end
+  assign wb_en   = we;
+  assign wb_addr = waddr;
+  assign wb_data = wdata;
 `endif
 
   // Each read port selects in two levels: eight one-hot lines from raddr[2:0] pick a word in

@@ -1,0 +1,30 @@
+name: formal
+
+# Formal checks with SymbiYosys: formal/fifo.sby proves the TX/RX FIFOs match a plain queue
+# model for every input sequence up to its depth.
+
+on: [push, workflow_dispatch]
+
+jobs:
+  formal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [depth2, depth4]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: YosysHQ/setup-oss-cad-suite@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}  # read-only release lookup; avoids the anonymous rate limit
+      - name: FIFOs against a queue model (${{ matrix.task }})
+        run: cd formal && sby -f fifo.sby ${{ matrix.task }}
+      - name: Show the counterexample
+        if: failure()
+        run: cat formal/fifo_${{ matrix.task }}/engine_0/trace_tb.v || true
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: formal-traces-${{ matrix.task }}
+          path: formal/fifo_${{ matrix.task }}/

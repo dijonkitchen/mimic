@@ -133,6 +133,25 @@ The two survivors were real gaps: random programs almost never put two edge wait
 the line held at the new level, or side-set and a `SET` on the same pin in one instruction.
 The directed test `isa_wait_and_pins` now covers both (and SM priority), and catches both mutants.
 
+The model mutants above test the model side. [`test/mutate.py`](../test/mutate.py) does the same to
+the RTL: it lists 353 places in the Verilog where a one-token change (`==` for `!=`, a flipped
+constant, `+1` for `+2`, a dropped `~`) still compiles, and the `mutation` workflow runs the whole
+lockstep suite on a seeded sample. The first sample of 40 caught 36. Three survivors change
+nothing anyone can observe: two reset values that only matter after the register holding them is
+written, and a default that every branch overwrites. The fourth was a gap: the reset shift
+direction, which the loader always overwrites. Scenario `reset_defaults` now runs a program on
+reset settings and catches it.
+
+### FIFOs, proved
+
+[`formal/fifo.sby`](../formal/fifo.sby) checks the shared-storage TX/RX FIFO against a plain
+queue model with SymbiYosys, for every input sequence of 24 cycles: writes, reads, clears and join
+changes on any cycle, at the chip's depth and at twice it. Level, empty, full and the head word
+must match. The first run found that in the one cycle a join bit changes, the RX head reads from
+the new region; nothing can pop RX in that cycle (only a host read pops it), and the FIFO empties
+on the next edge, so the check leaves that cycle's head out. It also showed that setting both join
+bits makes both FIFOs use all the storage; [the ISA](isa.md) now says that is not supported.
+
 ## 4. Protocols against independent device models
 
 Each program in [`programs/`](../programs) is tested against a model of the other end written
@@ -166,7 +185,7 @@ sample point drifted when slowed with the clock divider (now slowed with ticks p
 - Yosys synthesis for IHP SG13CMOS5L is checked for area at every architectural change; see
   [architecture](architecture.md#area-and-timing) for the numbers and the choices they drove.
 - **Gate level.** The scenarios run on the netlist with IHP's cell models, in lockstep with the
-  golden model (pins every cycle), at about 15,000 cycles a second: all 41 pass on the synthesized
+  golden model (pins every cycle), at about 15,000 cycles a second: all of them pass on the synthesized
   netlist and on the routed one (with its fill, decap and antenna cells).
   The cell models feed their flip-flops from nets that `$setuphold` timing checks drive;
   Icarus Verilog does not run timing checks, so those nets stayed undriven and every flip-flop
@@ -188,11 +207,11 @@ With four state machines the chip did not route; with three ([decision](decision
 | Global routing (Metal2-Metal4) | 53 seconds; Metal3 57% used, about 100 overflow (four SMs: 5,210) |
 | Repair after global routing: slew, capacitance, long wires, setup with routing parasitics | 720 repeaters on 613 long wires; setup met at every corner on the estimate; 39,164 cells, 514,898 µm², 43% |
 | Detailed routing | **0 violations** after 19 passes (37,215 after the first), 1 h 9 min; 0 antenna violations after one repair round; 2.69 m of wire |
-| Sign-off timing at 60 MHz, extracted parasitics | Typical (1.20 V, 25 °C): about 92 MHz (setup +5.7 ns). Fast (1.32 V, −40 °C): about 139 MHz (setup +9.4 ns). Slow (1.08 V, 125 °C): about 57.5 MHz (setup −0.8 ns at 60 MHz, so met at the 50 MHz rating). No hold violations at any corner |
-| Electrical | No max-capacitance violations. 10 max-slew violations at the slow corner only (hot, low voltage), none at typical or fast; the 52.1 MHz build had 2. On those nets the delay is computed past the range the cell library was measured over, so the slow-corner speed is less exact than the others. |
+| Sign-off timing at 60 MHz, extracted parasitics | Typical (1.20 V, 25 °C): about 95 MHz (setup +6.1 ns). Fast (1.32 V, −40 °C): about 141 MHz (setup +9.6 ns). Slow (1.08 V, 125 °C): about 60.4 MHz (setup +0.1 ns at 60 MHz; rated 50). No hold violations at any corner |
+| Electrical | No max-slew or max-capacitance violations at any corner (the first build had 24 slew and 3 capacitance; the 57.5 MHz build before the early instruction read had 10 slew at the slow corner) |
 | LVS (netgen) and overlaps | The layout matches the netlist; 0 errors, 0 illegal overlaps |
 | Power (typical, OpenSTA estimate) | 10.1 mW |
-| Gate level, routed netlist (fill, decap and antenna cells included) | All 41 scenarios pass in lockstep with the model |
+| Gate level, routed netlist (fill, decap and antenna cells included) | Every scenario passes in lockstep with the model |
 | Tiny Tapeout precheck (IHP's KLayout DRC deck, pins, boundary, layers, cell names, Verilog) | **Passes**: every check, 0 DRC violations (2 h 15 min, most of it the DRC deck's connectivity) |
 
 The timing, slew and capacitance rows come from the build with the slow-corner settings below;
@@ -203,7 +222,7 @@ it) and for 50 MHz hot and at low voltage (the slow corner). LibreLane's setup c
 typical and fast corners (`SETUP_VIOLATION_CORNERS`), since the flow has one clock period. At the
 slow corner everything but 10BASE-T works at 50 MHz.
 
-The slow corner went from 43 to 57.5 MHz on settings alone, measured one build at a time:
+The slow corner went from 43 to 57.5 MHz on settings alone, then to 60.4 with one design change, measured one build at a time:
 
 | Build | Slow / typical / fast (MHz) |
 |---|---|
@@ -216,16 +235,18 @@ The slow corner went from 43 to 57.5 MHz on settings alone, measured one build a
 | 52.1 build plus measured wire capacitance (`LAYERS_RC`) | 54.0 / 85.3 / 128.3, slew violations at the slow and typical corners |
 | The same with 1.5 ns of extra setup slack | 55.4 / 87.2 / 131.2 |
 | Measured wire capacitance, timing-driven placement, repeaters over 400 µm, 1.5 ns extra slack at placement only, default repeater removal, hold margins 0.1 and 0.05 ns (the shipped settings) | 57.5 / 91.6 / 139.3, no hold or capacitance violations, 10 slew violations at the slow corner |
+| The same settings, each instruction read a cycle early into a register | 60.4 / 94.9 / 141.1, no setup violations at 60 MHz, no hold, slew or capacitance violations |
 
 Without `LAYERS_RC`, OpenROAD takes wire capacitance from the tech LEF, which leaves out coupling;
 OpenRCX's extraction of Mimic's routed layout gives about twice that (1.86x on Metal2 and Metal4,
 2.32x on Metal3). Repair before routing therefore aimed at wires half as heavy as they route, and
 the extra setup margins and kept repeaters above were compensating for that. With the estimate
 corrected they overshot, and removing them was faster. Sign-off still uses extracted parasitics,
-so these numbers don't depend on the fit being exact. Every instruction is read from the shared
-memory, crosses most of the die, and goes through decode and the adder in the same tick; repair
-only changes how that wire is buffered. 60 MHz hot would take moving or copying the memory next to
-each state machine.
+so these numbers don't depend on the fit being exact. Up to 57.5 MHz every instruction was read
+from the shared memory, crossed most of the die, and went through decode and the adder in the same
+tick, and repair only changed how that wire was buffered. Reading each instruction a cycle early,
+from the next PC into a register, splits that path in two: the memory read ends at the register,
+and the next cycle starts from it. That took the slow corner to 60.4 MHz with the same settings.
 
 What the flow showed, each now a setting with a comment in `src/config.json` or a change to the
 RTL (the [area and timing decision](decisions/2026-11-13-mimic-area.md) has the measurements):

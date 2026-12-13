@@ -25,10 +25,14 @@ pulse timing for infrared) run on the chip. See [protocols](protocols.md).
 
 ## State machine
 
-Each SM fetches from its PC every cycle and, on a tick (every cycle, or every `INT+FRAC/256`
-cycles with the clock divider), executes the instruction in that tick: decode, operand select,
-one shared adder, one shared rotator, write-back. There is no pipeline, so there are no hazards
-to explain: what an instruction writes, the next one sees.
+Each SM reads its next instruction a cycle early, from the PC it is about to take, into an
+instruction register, and on a tick (every cycle, or every `INT+FRAC/256` cycles with the clock
+divider) executes it: decode, operand select, one shared adder, one shared rotator, write-back.
+The next PC is known at the end of the current cycle, so a jump costs nothing and nothing has to
+be flushed: what an instruction writes, the next one sees. A host write to the word being read
+goes straight into the register, so a rewrite of a running program lands on the same cycle as it
+would with a plain read (scenario `imem_rewrite_while_running`). Reading early takes the memory
+out of the cycle that runs the adder: the slow corner went from 57.5 to 60.4 MHz.
 
 - **One adder, one rotator.** `ADD`/`SUB`, `X--`, `Y--`, the timeout decrement and `X<Y` all use
   one 32-bit Kogge-Stone adder; `IN` and `OUT` shifts (both directions, any count) and the ALU's
