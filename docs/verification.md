@@ -242,10 +242,11 @@ OpenRCX's extraction of Mimic's routed layout gives about twice that (1.86x on M
 2.32x on Metal3). Repair before routing therefore aimed at wires half as heavy as they route, and
 the extra setup margins and kept repeaters above were compensating for that. With the estimate
 corrected they overshot, and removing them was faster. Sign-off still uses extracted parasitics,
-so these numbers don't depend on the fit being exact. Every instruction is read from the shared
-memory, crosses most of the die, and goes through decode and the adder in the same tick; repair
-only changes how that wire is buffered. 60 MHz hot would take moving or copying the memory next to
-each state machine.
+so these numbers don't depend on the fit being exact. Up to 57.5 MHz every instruction was read
+from the shared memory, crossed most of the die, and went through decode and the adder in the same
+tick, and repair only changed how that wire was buffered. Reading each instruction a cycle early,
+from the next PC into a register, splits that path in two: the memory read ends at the register,
+and the next cycle starts from it. That took the slow corner to 60.4 MHz with the same settings.
 
 What the flow showed, each now a setting with a comment in `src/config.json` or a change to the
 RTL (the [area and timing decision](decisions/2026-11-13-mimic-area.md) has the measurements):
