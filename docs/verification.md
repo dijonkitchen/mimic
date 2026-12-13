@@ -145,8 +145,9 @@ reset settings and catches it.
 ### FIFOs, proved
 
 [`formal/fifo.sby`](../formal/fifo.sby) checks the shared-storage TX/RX FIFO against a plain
-queue model with SymbiYosys, for every input sequence of 24 cycles: writes, reads, clears and join
-changes on any cycle, at the chip's depth and at twice it. Level, empty, full and the head word
+queue model with SymbiYosys, for every input sequence of 24 cycles at the chip's depth and 18 at
+twice it (enough to fill all eight words and drain them): writes, reads, clears and join changes
+on any cycle. Level, empty, full and the head word
 must match. The first run found that in the one cycle a join bit changes, the RX head reads from
 the new region; nothing can pop RX in that cycle (only a host read pops it), and the FIFO empties
 on the next edge, so the check leaves that cycle's head out. It also showed that setting both join

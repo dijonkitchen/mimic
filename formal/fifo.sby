@@ -4,7 +4,8 @@ depth4
 
 [options]
 mode bmc
-depth 24
+depth2: depth 24
+depth4: depth 18
 
 [engines]
 smtbmc yices
