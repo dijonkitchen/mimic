@@ -50,6 +50,28 @@ async def blink(b: Bench) -> None:
 
 
 @scenario
+async def reset_defaults(b: Bench) -> None:
+    """Run a program on the reset settings, with no config writes: shifts go right, as the
+    ISA doc says (the loader always writes the shift settings, so nothing else checks this)."""
+    prog = assemble(
+        """
+        top:
+            pull
+            out x, 8
+            in x, 8
+            push
+            jmp top
+        """
+    )
+    await b.write(isa.REG_IMEM, *prog.instrs)
+    await b.start(0b1)
+    await b.write(isa.sm_reg(0, isa.SM_TXF), 0x12345678, inc=False)
+    # OUT takes the low byte, IN shifts it in from the top.
+    assert await b.get(0, 1) == [0x78000000]
+    await b.stop(0b1)
+
+
+@scenario
 async def imem_rewrite_while_running(b: Bench) -> None:
     """The host rewrites instructions while an SM runs them; the new word takes effect on the
     same cycle on the RTL as on the model (a one-cycle slip fails the lockstep check)."""
