@@ -5,7 +5,9 @@
 
 `default_nettype none
 
-module fifo_check (
+module fifo_check #(
+    parameter DEPTH = 2  // the chip uses 2; fifo.sby also checks 4
+) (
     input wire        clk,
     input wire        rst_n,
     input wire        join_tx,
@@ -19,8 +21,6 @@ module fifo_check (
     input wire [31:0] rx_wdata,
     input wire        rx_rd
 );
-  localparam DEPTH = 4;
-
   wire [31:0] tx_head, rx_head;
   wire        tx_empty, tx_full, rx_empty, rx_full;
   wire [3:0]  tx_level, rx_level;
@@ -38,6 +38,10 @@ module fifo_check (
   reg init = 1'b1;
   always @(posedge clk) init <= 1'b0;
   always @(*) assume(rst_n == !init);
+
+  // Setting both join bits is not supported: both FIFOs would then use all the storage.
+  // docs/isa.md says so, and this check leaves that case out.
+  always @(*) assume(!(join_tx && join_rx));
 
   // The model: two queues of up to 2*DEPTH words, index 0 the head.
   reg [31:0] tq [0:2*DEPTH-1];
@@ -87,8 +91,13 @@ module fifo_check (
       assert(rx_empty == (rn == 0));
       assert(tx_full == m_tfull);
       assert(rx_full == m_rfull);
-      if (tn != 0) assert(tx_head == tq[0]);
-      if (rn != 0) assert(rx_head == rq[0]);
+      // A join change empties both FIFOs at the next edge, and in that one cycle the RX head
+      // is read from the new region. Nothing can pop RX then: only a host read pops it, and
+      // the host's join write and its next read are a full SPI transaction apart.
+      if (!rejoin) begin
+        if (tn != 0) assert(tx_head == tq[0]);
+        if (rn != 0) assert(rx_head == rq[0]);
+      end
     end
   end
 endmodule

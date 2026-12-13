@@ -15,9 +15,9 @@ jobs:
         run: cd formal && sby -f fifo.sby
       - name: Show the counterexample
         if: failure()
-        run: cat formal/fifo/engine_0/trace_tb.v
+        run: cat formal/fifo_*/engine_0/trace_tb.v || true
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: formal-traces
-          path: formal/fifo/
+          path: formal/fifo_*/

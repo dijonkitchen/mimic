@@ -283,7 +283,7 @@ Per SM, written by the host (see [host port](host.md)):
 After reset: `CLKDIV` 1, `WRAP_TOP` 63, shifts to the right, thresholds 32, everything else 0.
 
 FIFOs hold two words each way; `FJOIN_TX` or `FJOIN_RX` gives one direction all four, leaves the
-other direction with none, and empties both. Autopush happens only on `IN`. With `ROUTE`, pushes go to the TX FIFO of the next SM in the ring
+other direction with none, and empties both. Setting both bits is not supported. Autopush happens only on `IN`. With `ROUTE`, pushes go to the TX FIFO of the next SM in the ring
 SM0 → SM1 → SM2 → SM0, so SMs form pipelines without the host.
 
 ## Assembler

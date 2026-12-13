@@ -1,3 +1,7 @@
+[tasks]
+depth2
+depth4
+
 [options]
 mode bmc
 depth 24
@@ -7,6 +11,8 @@ smtbmc yices
 
 [script]
 read -formal mimic_fifo.v fifo_check.v
+depth2: chparam -set DEPTH 2 fifo_check
+depth4: chparam -set DEPTH 4 fifo_check
 prep -top fifo_check
 
 [files]
