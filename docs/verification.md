@@ -188,8 +188,8 @@ With four state machines the chip did not route; with three ([decision](decision
 | Global routing (Metal2-Metal4) | 53 seconds; Metal3 57% used, about 100 overflow (four SMs: 5,210) |
 | Repair after global routing: slew, capacitance, long wires, setup with routing parasitics | 720 repeaters on 613 long wires; setup met at every corner on the estimate; 39,164 cells, 514,898 µm², 43% |
 | Detailed routing | **0 violations** after 19 passes (37,215 after the first), 1 h 9 min; 0 antenna violations after one repair round; 2.69 m of wire |
-| Sign-off timing at 60 MHz, extracted parasitics | Typical (1.20 V, 25 °C): about 83 MHz (setup +4.5 ns). Fast (1.32 V, −40 °C): about 126 MHz (setup +8.7 ns). Slow (1.08 V, 125 °C): about 52 MHz (setup −2.6 ns at 60 MHz, so met at the 50 MHz rating). No hold violations at any corner |
-| Electrical | No max-capacitance violations; max-slew violations remain at the slow corner only (the first build had 24 slew and 3 capacitance) |
+| Sign-off timing at 60 MHz, extracted parasitics | Typical (1.20 V, 25 °C): about 92 MHz (setup +5.7 ns). Fast (1.32 V, −40 °C): about 139 MHz (setup +9.4 ns). Slow (1.08 V, 125 °C): about 57.5 MHz (setup −0.8 ns at 60 MHz, so met at the 50 MHz rating). No hold violations at any corner |
+| Electrical | No max-slew or max-capacitance violations at any corner (the first build had 24 slew and 3 capacitance) |
 | LVS (netgen) and overlaps | The layout matches the netlist; 0 errors, 0 illegal overlaps |
 | Power (typical, OpenSTA estimate) | 10.1 mW |
 | Gate level, routed netlist (fill, decap and antenna cells included) | All 41 scenarios pass in lockstep with the model |
@@ -203,7 +203,7 @@ it) and for 50 MHz hot and at low voltage (the slow corner). LibreLane's setup c
 typical and fast corners (`SETUP_VIOLATION_CORNERS`), since the flow has one clock period. At the
 slow corner everything but 10BASE-T works at 50 MHz.
 
-The slow corner went from 43 to 52 MHz on settings alone, measured one build at a time:
+The slow corner went from 43 to 57.5 MHz on settings alone, measured one build at a time:
 
 | Build | Slow / typical / fast (MHz) |
 |---|---|
@@ -211,12 +211,20 @@ The slow corner went from 43 to 52 MHz on settings alone, measured one build at 
 | Setup repair keeps its repeaters (`*_SETUP_BUFFER_REMOVAL` false) | 44.9 / 71.4 / 108.9, one hold violation at the fast corner |
 | Plus timing-driven placement and repeaters on wires over 250 µm | 46.9 / 74.3 / 113.2 |
 | Repair aims for 2 ns (placement) and 3 ns (global routing) of extra setup slack | 50.8 / 80.5 / 121.6 |
-| All of these, with hold margins 0.2 and 0.15 ns (the shipped settings) | 52.1 / 82.6 / 126.1, no hold violations |
+| All of these, with hold margins 0.2 and 0.15 ns | 52.1 / 82.6 / 126.1, no hold violations |
 | The same with 3.5 and 5 ns of extra setup slack | 50.9 / 80.4 / 122.1: aiming further past setup made it slower |
+| 52.1 build plus measured wire capacitance (`LAYERS_RC`) | 54.0 / 85.3 / 128.3, slew violations at the slow and typical corners |
+| The same with 1.5 ns of extra setup slack | 55.4 / 87.2 / 131.2 |
+| Measured wire capacitance, timing-driven placement, repeaters over 400 µm, 1.5 ns extra slack at placement only, default repeater removal, hold margins 0.1 and 0.05 ns (the shipped settings) | 57.5 / 91.6 / 139.3, no hold, slew or capacitance violations |
 
-Each step gained less than the one before. Every instruction is read from the shared memory,
-crosses most of the die, and goes through decode and the adder in the same tick; repair only
-changes how that wire is buffered. 60 MHz hot would take moving or copying the memory next to
+Without `LAYERS_RC`, OpenROAD takes wire capacitance from the tech LEF, which leaves out coupling;
+OpenRCX's extraction of Mimic's routed layout gives about twice that (1.86x on Metal2 and Metal4,
+2.32x on Metal3). Repair before routing therefore aimed at wires half as heavy as they route, and
+the extra setup margins and kept repeaters above were compensating for that. With the estimate
+corrected they overshot, and removing them was faster. Sign-off still uses extracted parasitics,
+so these numbers don't depend on the fit being exact. Every instruction is read from the shared
+memory, crosses most of the die, and goes through decode and the adder in the same tick; repair
+only changes how that wire is buffered. 60 MHz hot would take moving or copying the memory next to
 each state machine.
 
 What the flow showed, each now a setting with a comment in `src/config.json` or a change to the
