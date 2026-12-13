@@ -145,8 +145,9 @@ models, not on trusting whoever wrote the RTL.
   UART baud converter) and one more. The register map keeps room for a fourth.
 - Hot and at low voltage the chip is rated for 50 MHz, too slow for 10BASE-T, which needs 60.
   Every instruction is read from the shared memory and crosses most of the die before the adder,
-  in one tick. Build settings took the slow corner from 43 to 52 MHz and then stopped gaining;
-  reaching 60 there would mean moving or copying the memory next to each state machine.
+  in one tick. Build settings took the slow corner from 43 to 52 MHz, and calibrating the wire
+  load to 55 at the same hold margin; reaching 60 there would mean moving or copying the memory
+  next to each state machine.
 - 64 words of program memory is the binding limit: a complete USB device does not fit. An IHP
   SRAM macro behind per-SM fetch buffers could hold several times more.
 - FIFOs of two words each way make the host keep up early; streaming at 10 Mb/s needs the host's

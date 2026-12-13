@@ -175,7 +175,8 @@ sample point drifted when slowed with the clock divider (now slowed with ticks p
 
 ## Hardening
 
-Tiny Tapeout's flow (LibreLane 3.1.0.dev4, IHP SG13CMOS5L, 8x4 tiles: 1724 x 711 µm) on this
+Tiny Tapeout's flow (LibreLane 3.1.0rc1 with the IHP PDK at `e73adb40`, as Tiny Tapeout's GitHub
+Action pins them since 2026-12-08; IHP SG13CMOS5L, 8x4 tiles: 1724 x 711 µm) on this
 design, with the settings in `src/config.json` and the [area and timing decision](decisions/2026-11-13-mimic-area.md).
 With four state machines the chip did not route; with three ([decision](decisions/2026-11-14-mimic-three-sms.md)) it does.
 
@@ -213,6 +214,23 @@ The slow corner went from 43 to 52 MHz on settings alone, measured one build at 
 | Repair aims for 2 ns (placement) and 3 ns (global routing) of extra setup slack | 50.8 / 80.5 / 121.6 |
 | All of these, with hold margins 0.2 and 0.15 ns (the shipped settings) | 52.1 / 82.6 / 126.1, no hold violations |
 | The same with 3.5 and 5 ns of extra setup slack | 50.9 / 80.4 / 122.1: aiming further past setup made it slower |
+
+Calibrating the wire load that placement and repair work from gained a little more, but not
+60 MHz hot. This PDK's LibreLane configuration sets no `LAYERS_RC`, so every estimate before
+routing uses the tech LEF's wire capacitance, which leaves out coupling; OpenRCX's extraction of
+this layout gives 1.86 times that on Metal2 and Metal4 and 2.32 times on Metal3. With those values
+in `LAYERS_RC`, one build at a time on LibreLane 3.1.0rc1:
+
+| Build | Slow / typical / fast (MHz) |
+|---|---|
+| The shipped settings plus `LAYERS_RC` | 54.0 / 85.3 / 128.3 |
+| The same with 1.5 ns of extra setup slack at both stages | 55.4 / 87.2 / 131.2, 17 slew violations hot |
+| `LAYERS_RC`, timing-driven placement, 1.5 ns at placement only, repeaters over 400 µm, setup repair free to remove repeaters, hold margins 0.1 and 0.05 ns | 57.5 / 91.6 / 139.3, but 0.04 ns of hold slack at the fast corner |
+| The same with hold margins 0.2 and 0.15 ns | 55.5 / 87.9 / 133.2, 0.15 ns of hold slack |
+
+Each passed gate level and precheck. The fastest gave up most of its hold margin, and a hold
+failure cannot be fixed by slowing the clock; with the margin back it reaches 55 MHz hot, which
+runs nothing that 50 MHz does not, so the shipped settings stay.
 
 Each step gained less than the one before. Every instruction is read from the shared memory,
 crosses most of the die, and goes through decode and the adder in the same tick; repair only
