@@ -56,6 +56,7 @@ sw/micropython/     the demo board driver
 sw/tests/           scenarios (shared by pytest and cocotb) and unit tests
 sw/tools/mutate.py  mutation testing of the verification
 test/               cocotb testbench (RTL and gate level)
+site/               the project page that pages.yaml publishes to GitHub Pages
 ```
 
 ## Running

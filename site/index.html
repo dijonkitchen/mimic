@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Mimic: a protocol emulator you can teach new protocols</title>
+  <meta name="description" content="A reprogrammable protocol emulator ASIC for Tiny Tapeout on IHP SG13CMOS5L.">
+  <!-- Built by .github/workflows/pages.yaml, which fills in the repository and layout addresses. -->
+  <style>
+    :root { --fg: #1b1b1f; --muted: #5b5b66; --bg: #fbfbfd; --card: #ffffff; --line: #e3e3ea; --accent: #0b6bcb; }
+    @media (prefers-color-scheme: dark) {
+      :root { --fg: #ececf1; --muted: #a3a3b0; --bg: #111114; --card: #1a1a1f; --line: #2c2c34; --accent: #6cb2ff; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+    main { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+    h1 { font-size: 1.75rem; line-height: 1.2; margin: 0.5rem 0 0.25rem; }
+    h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
+    p { margin: 0.5rem 0; }
+    .lede { color: var(--muted); }
+    figure { margin: 1rem 0; }
+    figure img { display: block; width: 100%; height: auto; border-radius: 10px; background: #000; }
+    figcaption { font-size: 0.85rem; color: var(--muted); margin-top: 0.35rem; }
+    .actions { display: grid; gap: 0.5rem; margin: 1rem 0; }
+    .actions a { display: block; padding: 0.8rem 1rem; border-radius: 10px; text-decoration: none; text-align: center; font-weight: 600; border: 1px solid var(--line); background: var(--card); color: var(--accent); }
+    .actions a.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+    .actions small { display: block; font-weight: 400; color: var(--muted); }
+    .actions a.primary small { color: var(--bg); opacity: 0.85; }
+    dl { margin: 0; border-top: 1px solid var(--line); }
+    dl div { padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+    dt { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    dd { margin: 0.1rem 0 0; }
+    ul { padding-left: 1.2rem; margin: 0.5rem 0; }
+    li { margin: 0.25rem 0; }
+    a { color: var(--accent); }
+    footer { margin-top: 2.5rem; font-size: 0.85rem; color: var(--muted); }
+    @media (min-width: 40rem) {
+      main { padding-top: 2.5rem; }
+      h1 { font-size: 2.2rem; }
+      .actions { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Mimic</h1>
+  <p class="lede">A protocol emulator you can teach new protocols: a reprogrammable ASIC for
+  Tiny Tapeout on IHP's 130 nm SG13CMOS5L process, entered in Jane Street's protocol emulator
+  ASIC competition.</p>
+
+  <figure>
+    <a href="gds_render.png"><img src="chip.jpg" alt="Rendered layout of the Mimic chip" width="1200" loading="eager"></a>
+    <figcaption>The routed layout, 8x4 Tiny Tapeout tiles. Tap for the full-size render (large file).</figcaption>
+  </figure>
+
+  <div class="actions">
+    <a class="primary" href="https://github.com/{{REPO}}/blob/main/docs/writeup.md">Read the write-up<small>The entry in one read</small></a>
+    <a href="https://github.com/{{REPO}}">Source on GitHub<small>RTL, toolchain, tests, programs</small></a>
+    <a href="https://gds-viewer.tinytapeout.com/?pdk=ihp-sg13cmos5l&amp;model={{MODEL_URL}}">3D layout viewer<small>Loads the whole chip; best on a computer</small></a>
+    <a href="tinytapeout.oas" download>Download the layout<small>OASIS file</small></a>
+  </div>
+
+  <p>Three programmable state machines bit-bang serial protocols with cycle-exact timing from a
+  shared 64-word program memory, which the demo board's RP2350 loads over SPI. The design starts
+  from the RP2040's PIO and adds an ALU, a CRC unit per state machine, edge and timeout waits,
+  16-bit immediates, open-drain pins, internal pins, and FIFO routing between state machines.</p>
+
+  <h2>At a glance</h2>
+  <dl>
+    <div><dt>Process, area</dt><dd>IHP SG13CMOS5L, 8x4 Tiny Tapeout tiles (1.22 mm²)</dd></div>
+    <div><dt>Clock</dt><dd>60 MHz at room temperature, 50 MHz hot and at low voltage</dd></div>
+    <div><dt>State machines</dt><dd>3, each with X, Y, ISR, OSR, CRC/LFSR, clock divider and FIFOs</dd></div>
+    <div><dt>Program memory</dt><dd>64 x 32-bit instructions, shared</dd></div>
+    <div><dt>Host</dt><dd>SPI target, up to 10 MHz: load, configure, debug, data</dd></div>
+  </dl>
+
+  <h2>Protocols it runs today</h2>
+  <ul>
+    <li>UART send and receive; SPI and I2C as controller and target</li>
+    <li>10BASE-T Ethernet send and receive at 10 Mb/s, with CRC-32 on chip</li>
+    <li>Low-speed USB receive: NRZI, clock recovery, unstuffing, CRC5 and CRC16</li>
+    <li>JTAG, WS2812 LEDs, PS/2 keyboards, NEC infrared, PWM</li>
+  </ul>
+  <p>Each is a program, not hardware. A blind test wrote five protocols nobody designed for
+  (1-Wire, CAN, I2S, SWD, Wiegand) from the documentation alone, and all five passed.</p>
+
+  <footer>Built from the latest passing chip build on main.</footer>
+</main>
+</body>
+</html>

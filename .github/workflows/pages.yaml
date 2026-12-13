@@ -1,0 +1,99 @@
+name: pages
+
+# Publishes the project page (site/index.html) to GitHub Pages with the layout from the latest
+# passing chip build on main. It replaces Tiny Tapeout's viewer job, whose page only redirects to
+# the 3D viewer: that viewer loads the whole chip in the browser and does not suit a phone, so it
+# is a link here instead. Run it by hand to republish without rebuilding the chip.
+
+on:
+  workflow_run:
+    workflows: [gds]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  actions: read # to download the chip build's artifacts
+  contents: read
+  pages: write # to deploy to Pages
+  id-token: write # to verify the deployment originates from an appropriate source
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repo
+        uses: actions/checkout@v6
+
+      - name: Find the chip build
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          id="$EVENT_RUN"
+          if [ -z "$id" ]; then
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/gds.yaml/runs?branch=main&status=success&per_page=1" \
+              --jq '.workflow_runs[0].id')
+          fi
+          test -n "$id" && test "$id" != null
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Download the layout
+        uses: actions/download-artifact@v8
+        with:
+          name: tt_submission
+          path: build/submission
+          run-id: ${{ steps.build.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Download the render
+        uses: actions/download-artifact@v8
+        with:
+          name: gds_render
+          path: build/render
+          run-id: ${{ steps.build.outputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Build the page
+        run: |
+          mkdir -p public
+          cp "$(find build/submission -name '*.oas' | head -1)" public/tinytapeout.oas
+          cp "$(find build/submission -name '*.gds' | head -1)" public/tinytapeout.gds
+          cp "$(find build/render -name '*.png' | head -1)" public/gds_render.png
+          # A phone-sized copy of the render: the full PNG is tens of megabytes.
+          python -m pip install --quiet pillow
+          python - <<'PY'
+          from PIL import Image
+          Image.MAX_IMAGE_PIXELS = None
+          im = Image.open("public/gds_render.png").convert("RGB")
+          im.thumbnail((1200, 1200), Image.LANCZOS)
+          im.save("public/chip.jpg", quality=85, optimize=True, progressive=True)
+          PY
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          page_url="https://${owner}.github.io/${GITHUB_REPOSITORY#*/}"
+          model_url=$(python -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$page_url/tinytapeout.oas")
+          sed -e "s#{{REPO}}#$GITHUB_REPOSITORY#g" -e "s#{{MODEL_URL}}#$model_url#g" site/index.html > public/index.html
+          ls -la public
+
+      - name: Upload the page
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+
+      - name: Deploy the page
+        id: deploy
+        uses: actions/deploy-pages@v5
+
+      - name: Summary
+        run: echo "Published to ${{ steps.deploy.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"
