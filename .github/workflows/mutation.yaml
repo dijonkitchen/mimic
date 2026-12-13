@@ -2,9 +2,13 @@ name: mutation
 
 # Plants one small bug at a time in the RTL (test/mutate.py) and runs every scenario in
 # lockstep with the golden model; a killed mutant is one the tests caught. Run by hand:
-# each mutant is a full RTL test run.
+# each mutant is a full RTL test run. It also runs when this file or test/mutate.py changes
+# on an experiment branch, because GitHub starts hand-run workflows only from main.
 
 on:
+  push:
+    branches: ["exp/**"]
+    paths: [".github/workflows/mutation.yaml", "test/mutate.py"]
   workflow_dispatch:
     inputs:
       count:
@@ -22,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - id: pick
-        run: echo "ids=$(python3 test/mutate.py list '${{ inputs.count }}' '${{ inputs.seed }}')" >> "$GITHUB_OUTPUT"
+        run: echo "ids=$(python3 test/mutate.py list '${{ inputs.count || 40 }}' '${{ inputs.seed || 1 }}')" >> "$GITHUB_OUTPUT"
 
   mutant:
     needs: pick
