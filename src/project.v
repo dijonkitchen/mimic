@@ -120,12 +120,16 @@ module tt_um_dijonkitchen_mimic (
   // ---------------------------------------------------------------------------
   wire [5:0]  im_a [0:N_SM-1];
   wire [31:0] im_d [0:N_SM-1];
+  wire        im_wb_en;
+  wire [5:0]  im_wb_addr;
+  wire [31:0] im_wb_data;
 
   mimic_imem imem (
       .clk(clk),
       .we(bus_we & a_imem), .waddr(bus_addr[5:0]), .wdata(bus_wdata),
       .raddr0(im_a[0]), .raddr1(im_a[1]), .raddr2(im_a[2]),
-      .rdata0(im_d[0]), .rdata1(im_d[1]), .rdata2(im_d[2])
+      .rdata0(im_d[0]), .rdata1(im_d[1]), .rdata2(im_d[2]),
+      .wb_en(im_wb_en), .wb_addr(im_wb_addr), .wb_data(im_wb_data)
   );
 
   // ---------------------------------------------------------------------------
@@ -183,6 +187,7 @@ module tt_um_dijonkitchen_mimic (
           .enable(sm_en[gs]), .restart(p_restart[gs]), .div_restart(p_divrst[gs]), .step(p_step[gs]),
           .cfg_we(cfg_we), .cfg_addr(a_reg), .cfg_wdata(bus_wdata), .cfg_rdata(cfg_rd[gs]),
           .imem_addr(im_a[gs]), .imem_data(im_d[gs]),
+          .imem_wb_en(im_wb_en), .imem_wb_addr(im_wb_addr), .imem_wb_data(im_wb_data),
           .pins_in(pins_in),
           .pin_mask(pmask[gs]), .pin_val(pval[gs]), .dir_mask(dmask[gs]), .dir_val(dval[gs]),
           .irq_in(irq), .irq_set(irq_s[gs]), .irq_clr(irq_c[gs]),
