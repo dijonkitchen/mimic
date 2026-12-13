@@ -81,7 +81,8 @@ programs themselves are unchanged.
 - **Long Ethernet frames from a slow host.** Line rate is no problem on chip, but the FIFOs hold
   8 bytes each way (16 in one direction when joined), so a frame longer than that needs the host to stream at 10 Mb/s.
 - **Physical layers.** USB and 10BASE-T need line interfaces (series resistors and pull-ups, an
-  Ethernet transformer and drivers) on a Pmod; the chip's pins are 3.3 V digital.
+  Ethernet transformer and drivers) on a Pmod; the chip's pins are 3.3 V digital. I2C needs
+  pull-up resistors on SDA and SCL (for example 4.7 kΩ to 3.3 V), since the chip has none.
 
 ## Adding a protocol
 

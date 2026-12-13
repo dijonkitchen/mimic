@@ -32,3 +32,5 @@ chip.put(0, b"hi")  # appears on the demo board's USB serial port
 
 Whatever the protocol needs, on the Pmod headers: an SPI or I2C device on `uio`, a WS2812 strip, a PS/2 keyboard (with level shifting), an infrared receiver.
 Low-speed USB and 10BASE-T need line interfaces (USB series resistors and pull-ups, an Ethernet transformer and drivers) that are not part of the chip.
+I2C drives SDA and SCL open-drain and the chip has no pull-ups, so the bus needs external pull-up resistors to 3.3 V, for example 4.7 kΩ at 100 kHz or 2.2 kΩ at 400 kHz, unless the device's board already has them.
+After power-up, after a reset, or after the project is selected again, the host reloads the programs: the program memory has no reset and loses its contents when the project is deselected.

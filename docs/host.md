@@ -96,6 +96,14 @@ glitch at load matters.
 `start(mask)` enables several SMs in one `CTRL` write with their dividers restarted, so they run
 in phase.
 
+## Reset and reselection
+
+`rst_n` puts every register in its [reset state](isa.md) with every SM stopped. The program
+memory's latches have no reset, so their contents are undefined at power-up. Selecting another
+project on the demo board powers Mimic down, so its programs are lost then too. After power-up,
+after reselecting the project, or after a reset, load the programs again before enabling an SM
+(`play_file` does the whole sequence above).
+
 ## On the demo board
 
 `mimic-load` writes those operations to JSON on the PC; the MicroPython driver
