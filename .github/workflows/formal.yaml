@@ -13,6 +13,9 @@ jobs:
       - uses: YosysHQ/setup-oss-cad-suite@v4
       - name: FIFOs against a queue model
         run: cd formal && sby -f fifo.sby
+      - name: Show the counterexample
+        if: failure()
+        run: cat formal/fifo/engine_0/trace_tb.v
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
