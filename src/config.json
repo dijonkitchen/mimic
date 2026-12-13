@@ -21,8 +21,8 @@
   "SYNTH_STRATEGY": "AREA 0",
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
-  "//": "The value is in nanoseconds, so 20ns == 50MHz. Mimic: 16.6, the demo board's 60 MHz,",
-  "//": "repaired at every corner (see docs/verification.md for the slack).",
+  "//": "The value is in nanoseconds, so 20ns == 50MHz. Mimic: 16.6, the demo board's 60 MHz, a",
+  "//": "little under its 16.67 ns, repaired at every corner (see docs/verification.md for the slack).",
   "CLOCK_PERIOD": 16.6,
 
   "//": "GRT_LAYER_ADJUSTMENTS - Metal1 to TopMetal1. Metal3 is the only horizontal layer a project",
@@ -45,14 +45,31 @@
   "//": "400 um. The memory's read ports drive their state machines across most of the die; routed,",
   "//": "those wires reached 0.24 pF and 4.7 ns slews at the slow corner although every estimate",
   "//": "before routing called them short.",
-  "//": "250 um rather than 400 put repeaters on more of those wires and gained about 2 MHz there.",
-  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 250,
-  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 250,
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 400,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 400,
+
+  "//": "PL_TIMING_DRIVEN - Global placement weights the nets on failing paths, so the instruction",
+  "//": "memory's read ports and the state machines that use them pull together.",
+  "PL_TIMING_DRIVEN": true,
+
+  "//": "LAYERS_RC - Wire capacitance for the estimates that placement, timing repair and global routing",
+  "//": "work from. This PDK's LibreLane config sets none, so OpenROAD falls back on the tech LEF, which",
+  "//": "leaves out coupling: fitted on Mimic's routed layout, OpenRCX's extraction gives 1.86x the LEF",
+  "//": "capacitance on Metal2 and Metal4 and 2.32x on Metal3 (r2 0.97 over 11,000 nets), and the same",
+  "//": "resistance. With the LEF values every repair aimed at wires half as heavy as they route, and",
+  "//": "sign-off lost 5 ns at the typical corner and 9.7 ns at the slow one against the estimate.",
+  "//": "See docs/decisions/2026-11-30-mimic-slow-corner.md for the fit and the runs.",
+  "LAYERS_RC": {
+    "*": {
+      "Metal2": {"res": 5.15e-04, "cap": 1.73e-04},
+      "Metal3": {"res": 5.15e-04, "cap": 2.13e-04},
+      "Metal4": {"res": 5.15e-04, "cap": 1.71e-04}
+    }
+  },
 
   "//": "SETUP_VIOLATION_CORNERS - The flow fails on setup violations at the typical and fast corners.",
-  "//": "Mimic is rated for 60 MHz at room temperature (the typical corner, where the demo board runs",
-  "//": "it) and for 50 MHz hot and at low voltage (the slow corner, 1.08 V, 125 C), where sign-off",
-  "//": "reports about 52 MHz. Only 10BASE-T needs 60 MHz; everything else runs at 50.",
+  "//": "At the slow corner (1.08 V, 125 C) Mimic needs 16.63 ns: inside 60 MHz's 16.67 ns, but 28 ps",
+  "//": "over the 16.6 ns target on two paths, so sign-off reports that corner without failing on it.",
   "SETUP_VIOLATION_CORNERS": ["nom_typ_1p20V_25C", "nom_fast_1p32V_m40C"],
 
   "//": "RUN_MAGIC_DRC - Magic's DRC of this design ran for over 90 minutes without finishing (and",
@@ -64,21 +81,15 @@
   "//": "(Tiny Tapeout allows congestion); more passes did not remove it.",
   "GRT_OVERFLOW_ITERS": 20,
 
-  "//": "Slow-corner timing (1.08 V, 125 C). Setup repair is told to keep the repeaters it",
-  "//": "would otherwise strip (they are what keeps the long read-port wires fast once routed),",
-  "//": "placement is timing driven, and repair aims for 2 ns (placement) and 3 ns (global",
-  "//": "routing) of extra setup slack, since detailed routing later takes about that much back.",
-  "//": "Together these moved the slow corner from 43 to 52 MHz; see docs/verification.md.",
-  "GRT_RESIZER_SETUP_BUFFER_REMOVAL": false,
-  "PL_RESIZER_SETUP_BUFFER_REMOVAL": false,
-  "PL_TIMING_DRIVEN": true,
-  "PL_RESIZER_SETUP_SLACK_MARGIN": 2.0,
-  "GRT_RESIZER_SETUP_SLACK_MARGIN": 3.0,
+  "//": "PL_RESIZER_SETUP_SLACK_MARGIN - Timing repair after clock tree synthesis aims 1.5 ns past the",
+  "//": "clock period: its placement estimates miss detours that global routing then finds, and paths",
+  "//": "it left at zero slack (repeater chains of the smallest buffer on configuration registers)",
+  "//": "came back 1 ns short at the slow corner after routing, beyond what later repair could fix.",
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 1.5,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "//": "Mimic: 0.2 and 0.15; keeping the repeaters left one hold violation at the fast corner at 0.1 and 0.05.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.2,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
@@ -112,17 +123,17 @@
 
   "GRT_ALLOW_CONGESTION": 1,
 
-  "FP_IO_HLENGTH": 2,
-  "FP_IO_VLENGTH": 2,
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
 
-  "FP_PDN_VPITCH": 50.0,
-  "FP_PDN_VWIDTH": 2.1,
+  "PDN_VPITCH": 50.0,
+  "PDN_VWIDTH": 2.1,
 
   "//": "Clock",
   "RUN_CTS": 1,
 
   "//": "Don't generate power rings",
-  "FP_PDN_MULTILAYER": 0,
+  "PDN_MULTILAYER": 0,
 
   "//": "MAGIC_DEF_LABELS may cause issues with LVS",
   "MAGIC_DEF_LABELS": 0,
