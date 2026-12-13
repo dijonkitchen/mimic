@@ -627,7 +627,7 @@ module mimic_sm #(
   // the asynchronous read of pc in that cycle.
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) ir <= 32'd0;
-    else ir <= (imem_wb_en && imem_wb_addr == pc_d) ? imem_wb_data : imem_data;
+    else ir <= imem_data;
   end
 
   // ---------------------------------------------------------------------------
