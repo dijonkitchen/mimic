@@ -20,6 +20,14 @@ jobs:
         with:
           pdk: ihp-sg13cmos5l # or ihp-sg13g2
 
+      - name: Worst hold and setup slack per corner (sign-off)
+        if: always()
+        run: |
+          for f in $(find . -path '*stapostpnr*' \( -name 'wns.min.rpt' -o -name 'wns.max.rpt' -o -name 'ws.min.rpt' -o -name 'ws.max.rpt' \) | sort); do
+            echo "== $f"; cat "$f"
+          done
+          find . -path '*stapostpnr*' -name '*.rpt' | head -40
+
   precheck:
     needs: gds
     runs-on: ubuntu-24.04

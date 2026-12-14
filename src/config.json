@@ -89,8 +89,10 @@
   "PL_RESIZER_SETUP_SLACK_MARGIN": 1.5,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "//": "Mimic: 0.2 and 0.15 (default 0.1 and 0.05) leave 0.16 ns of hold slack at the fast corner instead",
+  "//": "of 0.04, after sign-off's clock uncertainty and derate, with no loss of speed. See docs/verification.md.",
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.2,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,

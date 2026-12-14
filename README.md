@@ -101,5 +101,5 @@ Tiny Tapeout template) run the same flow, the tests, and precheck.
 Every scenario passes on the golden model, on the RTL, and on the routed gate-level netlist, each
 in lockstep with the model. Tiny Tapeout's flow runs end to end: detailed routing with zero
 violations, a GDS, and timing met for the chip's rating: 60 MHz at room temperature and 50 MHz hot
-and at low voltage (sign-off reports 95 and 60.4 MHz). Tiny Tapeout's precheck passes. The chip has not been fabricated. The
+and at low voltage (sign-off reports 96 and 61.4 MHz). Tiny Tapeout's precheck passes. The chip has not been fabricated. The
 [verification write-up](docs/verification.md#hardening) has the numbers.

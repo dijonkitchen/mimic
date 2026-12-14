@@ -209,7 +209,7 @@ With four state machines the chip did not route; with three ([decision](decision
 | Global routing (Metal2-Metal4) | 53 seconds; Metal3 57% used, about 100 overflow (four SMs: 5,210) |
 | Repair after global routing: slew, capacitance, long wires, setup with routing parasitics | 720 repeaters on 613 long wires; setup met at every corner on the estimate; 39,164 cells, 514,898 µm², 43% |
 | Detailed routing | **0 violations** after 19 passes (37,215 after the first), 1 h 9 min; 0 antenna violations after one repair round; 2.69 m of wire |
-| Sign-off timing at 60 MHz, extracted parasitics | Typical (1.20 V, 25 °C): about 95 MHz (setup +6.1 ns). Fast (1.32 V, −40 °C): about 141 MHz (setup +9.6 ns). Slow (1.08 V, 125 °C): about 60.4 MHz (setup +0.1 ns at 60 MHz; rated 50). No hold violations at any corner |
+| Sign-off timing at 60 MHz, extracted parasitics | Typical (1.20 V, 25 °C): about 96 MHz (setup +6.2 ns). Fast (1.32 V, −40 °C): about 141 MHz (setup +9.5 ns). Slow (1.08 V, 125 °C): about 61.4 MHz (setup +0.3 ns at 60 MHz; rated 50). Hold slack at least 0.16 ns (fast corner), after 0.25 ns clock uncertainty and a 5% derate |
 | Electrical | No max-slew or max-capacitance violations at any corner (the first build had 24 slew and 3 capacitance; the 57.5 MHz build before the early instruction read had 10 slew at the slow corner) |
 | LVS (netgen) and overlaps | The layout matches the netlist; 0 errors, 0 illegal overlaps |
 | Power (typical, OpenSTA estimate) | 10.1 mW |
@@ -224,7 +224,7 @@ it) and for 50 MHz hot and at low voltage (the slow corner). LibreLane's setup c
 typical and fast corners (`SETUP_VIOLATION_CORNERS`), since the flow has one clock period. At the
 slow corner everything but 10BASE-T works at 50 MHz.
 
-The slow corner went from 43 to 57.5 MHz on settings alone, then to 60.4 with one design change, measured one build at a time:
+The slow corner went from 43 to 57.5 MHz on settings alone, then to 60.4 with one design change and 61.4 with larger hold margins, measured one build at a time:
 
 | Build | Slow / typical / fast (MHz) |
 |---|---|
@@ -236,8 +236,9 @@ The slow corner went from 43 to 57.5 MHz on settings alone, then to 60.4 with on
 | The same with 3.5 and 5 ns of extra setup slack | 50.9 / 80.4 / 122.1: aiming further past setup made it slower |
 | 52.1 build plus measured wire capacitance (`LAYERS_RC`) | 54.0 / 85.3 / 128.3, slew violations at the slow and typical corners |
 | The same with 1.5 ns of extra setup slack | 55.4 / 87.2 / 131.2 |
-| Measured wire capacitance, timing-driven placement, repeaters over 400 µm, 1.5 ns extra slack at placement only, default repeater removal, hold margins 0.1 and 0.05 ns (the shipped settings) | 57.5 / 91.6 / 139.3, no hold or capacitance violations, 10 slew violations at the slow corner |
-| The same settings, each instruction read a cycle early into a register | 60.4 / 94.9 / 141.1, no setup violations at 60 MHz, no hold, slew or capacitance violations |
+| Measured wire capacitance, timing-driven placement, repeaters over 400 µm, 1.5 ns extra slack at placement only, default repeater removal, hold margins 0.1 and 0.05 ns | 57.5 / 91.6 / 139.3, no hold or capacitance violations, 10 slew violations at the slow corner |
+| The same settings, each instruction read a cycle early into a register | 60.4 / 94.9 / 141.1, no setup violations at 60 MHz, no hold, slew or capacitance violations; 0.04 ns hold slack at the fast corner |
+| The same, with hold margins 0.2 and 0.15 ns (the shipped settings) | 61.4 / 95.9 / 141.2, no setup violations at 60 MHz, no hold, slew or capacitance violations; 0.16 ns hold slack at the fast corner |
 
 Without `LAYERS_RC`, OpenROAD takes wire capacitance from the tech LEF, which leaves out coupling;
 OpenRCX's extraction of Mimic's routed layout gives about twice that (1.86x on Metal2 and Metal4,
@@ -250,10 +251,15 @@ tick, and repair only changed how that wire was buffered. Reading each instructi
 from the next PC into a register, splits that path in two: the memory read ends at the register,
 and the next cycle starts from it. That took the slow corner to 60.4 MHz with the same settings.
 
-The 57.5 MHz build kept only 0.04 ns of hold slack at the fast corner, and a hold failure can't
-be fixed by slowing the clock. The same build with hold margins 0.2 and 0.15 ns kept 0.15 ns of
-hold slack and reached 55.5 / 87.9 / 133.2 MHz. Sign-off shows no hold violations at any corner
-for the shipped build either way; the margin is what's thin.
+A hold failure can't be fixed by slowing the clock, so the fast corner's hold slack matters. The
+57.5 and 60.4 MHz builds both kept only 0.04 ns there. That figure is already net of LibreLane's
+default sign-off pessimism: 0.25 ns of clock uncertainty, which applies to hold, and a 5% early
+and late delay derate. Sign-off extracts nominal wire RC only, with no low-RC corner, so faster
+wires on silicon are not covered. Raising the repair targets from 0.1 and 0.05 ns to 0.2 and
+0.15 ns raised the fast corner's hold slack to 0.16 ns (0.11 ns at 0.15 and 0.1) and cost no
+speed: the buffers go on short paths, not the one that sets the clock limit. The shipped build
+uses 0.2 and 0.15. (On the 57.5 MHz design the same change kept 0.15 ns and reached
+55.5 / 87.9 / 133.2 MHz.)
 
 What the flow showed, each now a setting with a comment in `src/config.json` or a change to the
 RTL (the [area and timing decision](decisions/2026-11-13-mimic-area.md) has the measurements):
