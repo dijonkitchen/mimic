@@ -83,6 +83,8 @@ programs themselves are unchanged.
 - **Physical layers.** USB and 10BASE-T need line interfaces (series resistors and pull-ups, an
   Ethernet transformer and drivers) on a Pmod; the chip's pins are 3.3 V digital. I2C needs
   pull-up resistors on SDA and SCL (for example 4.7 kΩ to 3.3 V), since the chip has none.
+  10BASE-T also needs a clock within ±100 ppm of 60 MHz; the demo board's crystal-derived clock
+  measured +92 ppm on one board, so Ethernet wants a dedicated 60 MHz oscillator on the clock pin.
 
 ## Adding a protocol
 
